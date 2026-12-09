@@ -1,36 +1,42 @@
-import React from 'react';
 import { Zap, Calculator, LineChart, IndianRupee as Rupee, Shield, MapPin } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 const features = [
   {
     name: 'Pan-India Charging Network',
     description: 'Access 10,000+ charging points across major cities and highways in India.',
     icon: MapPin,
+    href: '/stations',
   },
   {
     name: 'Smart Tariff Calculator',
     description: 'Calculate charging costs with state-specific electricity tariffs and time-of-day rates.',
     icon: Rupee,
+    href: '/calculator',
   },
   {
     name: 'FAME II Benefits Tracker',
-    description: 'Track your FAME II subsidies and benefits for electric vehicle charging.',
+    description: 'Manually track your recorded FAME II benefits and their status.',
     icon: Shield,
+    href: '/dashboard',
   },
   {
-    name: 'Real-Time Availability',
-    description: 'Get live updates on charging station availability and power status.',
+    name: 'Station Availability',
+    description: 'Find station listings. Live connector availability requires an operator feed and is not yet available.',
     icon: Zap,
+    href: '/stations',
   },
   {
     name: 'Range Calculator',
     description: 'Plan your journey with our India-specific EV range calculator considering traffic and climate.',
     icon: Calculator,
+    href: '/calculator',
   },
   {
     name: 'Usage Analytics',
     description: 'Track your charging history and expenses in INR with detailed monthly reports.',
     icon: LineChart,
+    href: '/dashboard',
   },
 ];
 
@@ -57,6 +63,7 @@ export default function Features() {
                 </dt>
                 <dd className="mt-4 flex flex-auto flex-col text-base leading-7 text-gray-600">
                   <p className="flex-auto">{feature.description}</p>
+                  <Link to={feature.href} className="mt-3 text-sm font-semibold text-green-700 hover:text-green-600">Open feature →</Link>
                 </dd>
               </div>
             ))}

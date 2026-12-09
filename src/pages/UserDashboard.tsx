@@ -1,182 +1,223 @@
-import React from 'react';
+import { useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import {
-  LineChart,
   Battery,
-  Clock,
-  CreditCard,
   MapPin,
-  Settings,
   User,
   LogOut,
+  Loader2,
+  Car,
+  Pencil,
+  Check,
+  X,
+  Gauge,
+  PlugZap,
 } from 'lucide-react';
-
-const mockChargingSessions = [
-  {
-    id: 1,
-    station: 'Central Station EV Hub',
-    date: '2024-03-10',
-    duration: '45 min',
-    cost: '$12.50',
-    energy: '35 kWh',
-  },
-  {
-    id: 2,
-    station: 'GreenCharge Plaza',
-    date: '2024-03-08',
-    duration: '30 min',
-    cost: '$8.75',
-    energy: '25 kWh',
-  },
-  {
-    id: 3,
-    station: 'EcoCharge Station',
-    date: '2024-03-05',
-    duration: '60 min',
-    cost: '$15.00',
-    energy: '45 kWh',
-  },
-];
-
-const favoriteStations = [
-  {
-    id: 1,
-    name: 'Central Station EV Hub',
-    address: '123 Main Street, Downtown',
-    available: true,
-  },
-  {
-    id: 2,
-    name: 'GreenCharge Plaza',
-    address: '456 Oak Avenue, Midtown',
-    available: false,
-  },
-];
+import { useAuth } from '../context/AuthContext';
+import { vehicles, vehicleById, vehicleLabel } from '../data/vehicles';
+import Tracking from '../components/Tracking';
+import ProfileSetup from '../components/ProfileSetup';
 
 export default function UserDashboard() {
+  const { session, profile, loading, profileLoading, profileError, signOut, createProfile, updateProfile } = useAuth();
+  const [editingVehicle, setEditingVehicle] = useState(false);
+  const [newVehicleId, setNewVehicleId] = useState('');
+  const [savingVehicle, setSavingVehicle] = useState(false);
+  const [vehicleError, setVehicleError] = useState<string | null>(null);
+
+  if (loading || (session && profileLoading)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50 pt-16">
+        <Loader2 className="h-8 w-8 animate-spin text-green-600" />
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!profile) {
+    return <ProfileSetup
+      metadata={session.user.user_metadata}
+      initialError={profileError}
+      createProfile={createProfile}
+      signOut={signOut}
+    />;
+  }
+
+  const vehicle = vehicleById(profile?.vehicle_id);
+  const firstName = profile?.full_name?.split(' ')[0] ?? 'there';
+
+  const saveVehicle = async () => {
+    if (!newVehicleId) return;
+    setSavingVehicle(true);
+    setVehicleError(null);
+    const { error } = await updateProfile({ vehicle_id: newVehicleId });
+    setSavingVehicle(false);
+    if (error) {
+      setVehicleError(error);
+      return;
+    }
+
+    setEditingVehicle(false);
+  };
+
   return (
-    <div className="bg-gray-50 pt-16">
-      <div className="mx-auto max-w-7xl px-6 py-8 lg:px-8">
-        {/* User Profile Header */}
-        <div className="bg-white rounded-lg shadow-sm p-6 mb-8">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <div className="h-12 w-12 rounded-full bg-green-600 flex items-center justify-center">
+    <div className="min-h-screen bg-gray-50 pt-16">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        {/* Profile header */}
+        <div className="rounded-lg bg-white p-6 shadow-sm">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-600">
                 <User className="h-6 w-6 text-white" />
               </div>
               <div>
-                <h2 className="text-xl font-semibold text-gray-900">Welcome back, John!</h2>
-                <p className="text-sm text-gray-500">john.doe@example.com</p>
+                <h2 className="text-xl font-semibold text-gray-900">
+                  Welcome back, {firstName}!
+                </h2>
+                <p className="text-sm text-gray-500">{session.user.email}</p>
               </div>
             </div>
-            <div className="flex items-center space-x-4">
-              <button className="text-gray-400 hover:text-gray-500">
-                <Settings className="h-6 w-6" />
-              </button>
-              <button className="text-gray-400 hover:text-gray-500">
-                <LogOut className="h-6 w-6" />
-              </button>
-            </div>
+            <button
+              onClick={() => signOut()}
+              className="inline-flex items-center gap-2 self-start rounded-full px-4 py-2 text-sm font-medium text-gray-500 transition hover:bg-gray-100 hover:text-gray-700"
+            >
+              <LogOut className="h-4 w-4" />
+              Sign out
+            </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-          {/* Main Content */}
-          <div className="lg:col-span-2 space-y-8">
-            {/* Stats Cards */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="bg-white rounded-lg shadow-sm p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">Total Energy</p>
-                    <p className="mt-1 text-2xl font-semibold text-gray-900">105 kWh</p>
-                  </div>
-                  <Battery className="h-8 w-8 text-green-600" />
-                </div>
+        <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3">
+          {/* Main column */}
+          <div className="space-y-8 lg:col-span-2">
+            {/* My vehicle */}
+            <div className="rounded-lg bg-white p-6 shadow-sm">
+              <div className="flex items-center justify-between">
+                <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900">
+                  <Car className="h-5 w-5 text-green-600" />
+                  My Vehicle
+                </h3>
+                {!editingVehicle && (
+                  <button
+                    onClick={() => {
+                      setNewVehicleId(profile?.vehicle_id ?? '');
+                      setEditingVehicle(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-700 transition hover:bg-gray-200"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Change
+                  </button>
+                )}
               </div>
-              <div className="bg-white rounded-lg shadow-sm p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">Total Time</p>
-                    <p className="mt-1 text-2xl font-semibold text-gray-900">2.25 hrs</p>
+              {editingVehicle ? (
+                <div className="mt-4 space-y-3">
+                  <select
+                    value={newVehicleId}
+                    onChange={(e) => setNewVehicleId(e.target.value)}
+                    className="block w-full rounded-lg border-0 py-2.5 pl-3 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-green-600"
+                  >
+                    <option value="">Choose your EV…</option>
+                    {vehicles.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {vehicleLabel(v)} — {v.rangeKm} km
+                      </option>
+                    ))}
+                  </select>
+                  {vehicleError && <p className="text-sm text-red-600">{vehicleError}</p>}
+                  <div className="flex gap-2">
+                    <button
+                      onClick={saveVehicle}
+                      disabled={savingVehicle || !newVehicleId}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500 disabled:opacity-60"
+                    >
+                      {savingVehicle ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                      Save
+                    </button>
+                    <button
+                      onClick={() => setEditingVehicle(false)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+                    >
+                      <X className="h-4 w-4" />
+                      Cancel
+                    </button>
                   </div>
-                  <Clock className="h-8 w-8 text-green-600" />
                 </div>
-              </div>
-              <div className="bg-white rounded-lg shadow-sm p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">Total Spent</p>
-                    <p className="mt-1 text-2xl font-semibold text-gray-900">$36.25</p>
+              ) : vehicle ? (
+                <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                  <div className="rounded-lg bg-gray-50 p-4">
+                    <p className="text-xs font-medium text-gray-500">Model</p>
+                    <p className="mt-1 text-sm font-semibold text-gray-900">{vehicleLabel(vehicle)}</p>
                   </div>
-                  <CreditCard className="h-8 w-8 text-green-600" />
+                  <div className="rounded-lg bg-gray-50 p-4">
+                    <p className="flex items-center gap-1 text-xs font-medium text-gray-500">
+                      <Battery className="h-3 w-3" /> Battery
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-gray-900">{vehicle.batteryKwh} kWh</p>
+                  </div>
+                  <div className="rounded-lg bg-gray-50 p-4">
+                    <p className="flex items-center gap-1 text-xs font-medium text-gray-500">
+                      <Gauge className="h-3 w-3" /> Full range
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-gray-900">{vehicle.rangeKm} km</p>
+                  </div>
+                  <div className="rounded-lg bg-gray-50 p-4">
+                    <p className="flex items-center gap-1 text-xs font-medium text-gray-500">
+                      <PlugZap className="h-3 w-3" /> Fast charge
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-gray-900">
+                      {vehicle.chargeKwDc > 0 ? `${vehicle.chargeKwDc} kW DC` : `${vehicle.chargeKwAc} kW AC`}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <p className="mt-4 text-sm text-gray-500">
+                  No vehicle selected yet. Pick yours to personalise range estimates.
+                </p>
+              )}
             </div>
 
-            {/* Recent Sessions */}
-            <div className="bg-white rounded-lg shadow-sm">
-              <div className="p-6">
-                <h3 className="text-lg font-semibold text-gray-900">Recent Charging Sessions</h3>
-              </div>
-              <div className="flow-root">
-                <div className="-mx-6 -mb-6">
-                  <div className="inline-block min-w-full align-middle">
-                    <table className="min-w-full">
-                      <thead className="bg-gray-50">
-                        <tr>
-                          <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">Station</th>
-                          <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">Date</th>
-                          <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">Duration</th>
-                          <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">Energy</th>
-                          <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">Cost</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-200 bg-white">
-                        {mockChargingSessions.map((session) => (
-                          <tr key={session.id}>
-                            <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-900">{session.station}</td>
-                            <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">{session.date}</td>
-                            <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">{session.duration}</td>
-                            <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">{session.energy}</td>
-                            <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">{session.cost}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <Tracking key={session.user.id} userId={session.user.id} />
           </div>
 
           {/* Sidebar */}
           <div className="space-y-8">
-            {/* Favorite Stations */}
-            <div className="bg-white rounded-lg shadow-sm p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Favorite Stations</h3>
-              <div className="space-y-4">
-                {favoriteStations.map((station) => (
-                  <div key={station.id} className="flex items-start space-x-3">
-                    <MapPin className="h-5 w-5 text-gray-400 mt-1" />
-                    <div>
-                      <p className="text-sm font-medium text-gray-900">{station.name}</p>
-                      <p className="text-sm text-gray-500">{station.address}</p>
-                      <span className={`inline-flex items-center mt-1 px-2 py-0.5 rounded text-xs font-medium ${
-                        station.available ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
-                      }`}>
-                        {station.available ? 'Available' : 'Busy'}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+            <div className="rounded-lg bg-white p-6 shadow-sm">
+              <h3 className="mb-4 text-lg font-semibold text-gray-900">Account Details</h3>
+              <dl className="space-y-3 text-sm">
+                <div className="flex justify-between gap-4">
+                  <dt className="text-gray-500">Name</dt>
+                  <dd className="font-medium text-gray-900">{profile?.full_name ?? '—'}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-gray-500">Username</dt>
+                  <dd className="font-medium text-gray-900">@{profile?.username ?? '—'}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-gray-500">Phone</dt>
+                  <dd className="font-medium text-gray-900">{profile?.phone ?? '—'}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-gray-500">Vehicle</dt>
+                  <dd className="font-medium text-gray-900">{vehicle ? vehicleLabel(vehicle) : '—'}</dd>
+                </div>
+              </dl>
             </div>
 
-            {/* Usage Chart */}
-            <div className="bg-white rounded-lg shadow-sm p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Monthly Usage</h3>
-              <div className="flex items-center justify-center">
-                <LineChart className="h-48 w-48 text-green-600" />
+            <div className="rounded-lg bg-white p-6 shadow-sm">
+              <h3 className="mb-4 text-lg font-semibold text-gray-900">Quick Links</h3>
+              <div className="space-y-2 text-sm">
+                <a href="/stations" className="flex items-center gap-2 rounded-lg px-3 py-2 text-gray-700 transition hover:bg-gray-50">
+                  <MapPin className="h-4 w-4 text-green-600" />
+                  Find charging stations
+                </a>
+                <a href="/calculator" className="flex items-center gap-2 rounded-lg px-3 py-2 text-gray-700 transition hover:bg-gray-50">
+                  <Battery className="h-4 w-4 text-green-600" />
+                  Plan a trip with range calculator
+                </a>
               </div>
             </div>
           </div>

@@ -1,0 +1,4 @@
+project_id = "plug-and-power"
+
+[functions.stations]
+verify_jwt = false

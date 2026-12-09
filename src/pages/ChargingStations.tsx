@@ -1,102 +1,196 @@
-import React, { useState } from 'react';
-import { Search, Filter, MapPin, Battery, Clock, Star } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Search,
+  MapPin,
+  Battery,
+  Zap,
+  Navigation,
+  AlertCircle,
+  RefreshCw,
+  Loader2,
+  ExternalLink,
+} from 'lucide-react';
 
-const mockStations = [
+export type Station = {
+  id: number;
+  name: string;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  types: string[];
+  powerKw: number | null;
+  totalPoints: number;
+  statusType: 'operational' | 'not-operational' | 'unknown';
+};
+
+type City = { name: string; lat: number; lng: number };
+
+const cities: City[] = [
+  { name: 'Bangalore', lat: 12.9716, lng: 77.5946 },
+  { name: 'New Delhi', lat: 28.6139, lng: 77.209 },
+  { name: 'Mumbai', lat: 19.076, lng: 72.8777 },
+  { name: 'Chennai', lat: 13.0827, lng: 80.2707 },
+  { name: 'Hyderabad', lat: 17.385, lng: 78.4867 },
+  { name: 'Pune', lat: 18.5204, lng: 73.8567 },
+];
+
+const sampleStations: Station[] = [
   {
     id: 1,
     name: 'Tata Power Charging Station',
     address: 'MG Road, Bangalore, Karnataka 560001',
-    distance: '0.5 km',
+    lat: 12.9716,
+    lng: 77.5946,
     types: ['Level 2', 'DC Fast Charging'],
-    available: 3,
-    total: 6,
-    rating: 4.8,
-    image: 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+    powerKw: 50,
+    totalPoints: 6,
+    statusType: 'operational',
   },
   {
     id: 2,
     name: 'EESL Charging Hub',
     address: 'Connaught Place, New Delhi 110001',
-    distance: '1.2 km',
+    lat: 28.6139,
+    lng: 77.209,
     types: ['Level 2', 'CCS2'],
-    available: 2,
-    total: 4,
-    rating: 4.5,
-    image: 'https://images.unsplash.com/photo-1558425281-c539e5e5f28f?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+    powerKw: 30,
+    totalPoints: 4,
+    statusType: 'operational',
   },
   {
     id: 3,
     name: 'Ather Grid',
     address: 'Bandra West, Mumbai, Maharashtra 400050',
-    distance: '2.0 km',
+    lat: 19.076,
+    lng: 72.8777,
     types: ['Level 2', 'DC Fast Charging'],
-    available: 1,
-    total: 8,
-    rating: 4.2,
-    image: 'https://images.unsplash.com/photo-1562101806-4a0d7ea717b0?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+    powerKw: 60,
+    totalPoints: 8,
+    statusType: 'operational',
   },
-  {
-    id: 4,
-    name: 'Fortum Charge & Drive',
-    address: 'Sector 18, Noida, Uttar Pradesh 201301',
-    distance: '3.5 km',
-    types: ['CCS2', 'CHAdeMO'],
-    available: 4,
-    total: 6,
-    rating: 4.6,
-    image: 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-  },
-  {
-    id: 5,
-    name: 'MG Motor Charging Station',
-    address: 'Koramangala, Bangalore, Karnataka 560034',
-    distance: '4.2 km',
-    types: ['CCS2', 'Level 2'],
-    available: 2,
-    total: 4,
-    rating: 4.4,
-    image: 'https://images.unsplash.com/photo-1558425281-c539e5e5f28f?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-  },
-  {
-    id: 6,
-    name: 'Hyundai Electric Plaza',
-    address: 'Anna Salai, Chennai, Tamil Nadu 600002',
-    distance: '1.8 km',
-    types: ['CCS2', 'Level 2'],
-    available: 3,
-    total: 5,
-    rating: 4.3,
-    image: 'https://images.unsplash.com/photo-1562101806-4a0d7ea717b0?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-  }
 ];
 
-const filters = [
-  { id: 'level2', label: 'Level 2' },
-  { id: 'ccs2', label: 'CCS2' },
-  { id: 'dcFast', label: 'DC Fast Charging' },
-  { id: 'chademo', label: 'CHAdeMO' },
-  { id: 'available', label: 'Available Now' },
-  { id: 'rating4Plus', label: '4.0+ Rating' },
-];
+function isSampleData(s: Station[]): boolean {
+  return s === sampleStations;
+}
 
 export default function ChargingStations() {
+  const [cityName, setCityName] = useState(cities[0].name);
+  const [coords, setCoords] = useState<City>(cities[0]);
+  const [locating, setLocating] = useState(false);
+  const [stations, setStations] = useState<Station[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [keyMissing, setKeyMissing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeFilters, setActiveFilters] = useState<string[]>([]);
+  const [fastOnly, setFastOnly] = useState(false);
+  const [activeType, setActiveType] = useState<string | null>(null);
+  const requestId = useRef(0);
 
-  const toggleFilter = (filterId: string) => {
-    setActiveFilters(current =>
-      current.includes(filterId)
-        ? current.filter(id => id !== filterId)
-        : [...current, filterId]
+  const fetchStations = async (lat: number, lng: number) => {
+    const id = ++requestId.current;
+    setLoading(true);
+    setError(null);
+    setKeyMissing(false);
+    setStations([]);
+    try {
+      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/stations?lat=${lat}&lng=${lng}&distance=25&maxresults=60`;
+      const response = await fetch(url, {
+        headers: {
+          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+        },
+      });
+      if (id !== requestId.current) return;
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        if (id !== requestId.current) return;
+        if (response.status === 503 && body?.error?.includes('key')) {
+          setKeyMissing(true);
+          setStations(sampleStations);
+          return;
+        }
+        throw new Error(`Request failed (${response.status})`);
+      }
+      const data = await response.json();
+      if (id !== requestId.current) return;
+      if (!data || !Array.isArray(data.stations)) {
+        throw new Error('Unexpected response');
+      }
+      setKeyMissing(false);
+      setStations(data.stations as Station[]);
+    } catch (err) {
+      if (id !== requestId.current) return;
+      console.error('station fetch failed', err);
+      setError('Could not load charging stations. Please try again.');
+    } finally {
+      if (id === requestId.current) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStations(coords.lat, coords.lng);
+    return () => { requestId.current += 1; };
+  }, [coords]);
+
+  const selectCity = (name: string) => {
+    const city = cities.find((c) => c.name === name);
+    if (city) {
+      setCityName(city.name);
+      setCoords(city);
+    }
+  };
+
+  const useMyLocation = () => {
+    if (!navigator.geolocation) {
+      setError('Your browser does not support location sharing.');
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        setCityName('My location');
+        setCoords({ name: 'My location', lat: latitude, lng: longitude });
+        setLocating(false);
+      },
+      () => {
+        setLocating(false);
+        setError('Could not get your location. Please pick a city instead.');
+      },
+      { timeout: 10000 },
     );
   };
+
+  const connectorTypes = useMemo(
+    () => [...new Set(stations.flatMap((s) => s.types))].sort().slice(0, 8),
+    [stations],
+  );
+
+  const filtered = useMemo(
+    () =>
+      stations.filter((s) => {
+        if (fastOnly && !(s.powerKw && s.powerKw >= 50)) return false;
+        if (activeType && !s.types.includes(activeType)) return false;
+        if (searchQuery) {
+          const q = searchQuery.toLowerCase();
+          if (
+            !s.name.toLowerCase().includes(q) &&
+            !s.address.toLowerCase().includes(q)
+          ) {
+            return false;
+          }
+        }
+        return true;
+      }),
+    [stations, searchQuery, fastOnly, activeType],
+  );
 
   return (
     <div className="bg-gray-50 pt-16">
       {/* Search and Filter Section */}
       <div className="bg-white shadow-sm">
         <div className="mx-auto max-w-7xl px-6 py-8 lg:px-8">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center">
             <div className="relative flex-1 max-w-lg">
               <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                 <Search className="h-5 w-5 text-gray-400" aria-hidden="true" />
@@ -104,82 +198,203 @@ export default function ChargingStations() {
               <input
                 type="text"
                 className="block w-full rounded-full border-0 py-3 pl-10 pr-4 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-green-600"
-                placeholder="Search by city, area, or station name"
+                placeholder="Search by station name or address"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
-            <div className="flex flex-wrap gap-2">
-              {filters.map((filter) => (
-                <button
-                  key={filter.id}
-                  onClick={() => toggleFilter(filter.id)}
-                  className={`inline-flex items-center rounded-full px-4 py-2 text-sm font-medium ${
-                    activeFilters.includes(filter.id)
-                      ? 'bg-green-600 text-white'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
-                >
-                  <Filter className="mr-2 h-4 w-4" />
-                  {filter.label}
-                </button>
-              ))}
+            <div className="flex items-center gap-3">
+              <select
+                value={cityName}
+                onChange={(e) => selectCity(e.target.value)}
+                className="rounded-full border-0 bg-gray-100 py-3 pl-4 pr-10 text-sm font-medium text-gray-700 focus:ring-2 focus:ring-inset focus:ring-green-600"
+              >
+                {cities.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={useMyLocation}
+                disabled={locating}
+                className="inline-flex items-center gap-2 rounded-full bg-gray-100 px-4 py-3 text-sm font-medium text-gray-700 transition hover:bg-gray-200 disabled:opacity-60"
+              >
+                {locating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Navigation className="h-4 w-4" />
+                )}
+                {locating ? 'Locating…' : 'Use my location'}
+              </button>
             </div>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              onClick={() => setFastOnly((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded-full px-4 py-2 text-sm font-medium transition ${
+                fastOnly
+                  ? 'bg-green-600 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              <Zap className="h-4 w-4" />
+              Fast charging (50 kW+)
+            </button>
+            {connectorTypes.map((type) => (
+              <button
+                key={type}
+                onClick={() => setActiveType(activeType === type ? null : type)}
+                className={`inline-flex items-center rounded-full px-4 py-2 text-sm font-medium transition ${
+                  activeType === type
+                    ? 'bg-green-600 text-white'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                {type}
+              </button>
+            ))}
           </div>
         </div>
       </div>
 
-      {/* Stations Grid */}
       <div className="mx-auto max-w-7xl px-6 py-8 lg:px-8">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-          {mockStations.map((station) => (
-            <div
-              key={station.id}
-              className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition"
-            >
-              <div className="aspect-w-16 aspect-h-9">
-                <img
-                  src={station.image}
-                  alt={station.name}
-                  className="w-full h-48 object-cover"
-                />
-              </div>
-              <div className="p-6">
-                <div className="flex justify-between items-start">
-                  <h3 className="text-lg font-semibold text-gray-900">{station.name}</h3>
-                  <div className="flex items-center">
-                    <Star className="h-4 w-4 text-yellow-400" />
-                    <span className="ml-1 text-sm text-gray-600">{station.rating}</span>
-                  </div>
-                </div>
-                <div className="mt-2 flex items-center text-sm text-gray-500">
-                  <MapPin className="h-4 w-4 mr-1" />
-                  {station.address}
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {station.types.map((type) => (
-                    <span
-                      key={type}
-                      className="inline-flex items-center rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700"
-                    >
-                      <Battery className="mr-1 h-3 w-3" />
-                      {type}
-                    </span>
-                  ))}
-                </div>
-                <div className="mt-4 flex items-center justify-between">
-                  <div className="flex items-center text-sm text-gray-500">
-                    <Clock className="h-4 w-4 mr-1" />
-                    {station.available} of {station.total} available
-                  </div>
-                  <button className="inline-flex items-center rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600">
-                    Get Directions
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+          <p>Live connector availability and power status are unavailable: no operator feed is connected. Listed kW is directory information, not a live reading.</p>
+          <button type="button" onClick={() => fetchStations(coords.lat, coords.lng)} disabled={loading} className="inline-flex items-center gap-1 font-semibold underline disabled:opacity-60">
+            <RefreshCw className="h-4 w-4" /> Refresh listings
+          </button>
         </div>
+        {keyMissing && (
+          <div className="mb-6 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+            <p>
+              Station listings are not connected yet. Add your free Open Charge
+              Map API key as a secret named{' '}
+              <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs">
+                OPENCHARGEMAP_API_KEY
+              </code>{' '}
+              in the project's Secrets settings (database icon at the top, then
+              Secrets). Sample stations are shown below until then.
+            </p>
+          </div>
+        )}
+
+        {error && (
+          <div className="mb-6 flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+            <div className="flex items-center gap-3">
+              <p>{error}</p>
+              <button
+                onClick={() => fetchStations(coords.lat, coords.lng)}
+                className="inline-flex items-center gap-1 rounded-full bg-red-100 px-3 py-1.5 font-medium hover:bg-red-200"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Retry
+              </button>
+            </div>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="animate-pulse overflow-hidden rounded-lg bg-white shadow-md"
+              >
+                <div className="h-48 bg-gray-200" />
+                <div className="space-y-3 p-6">
+                  <div className="h-5 w-2/3 rounded bg-gray-200" />
+                  <div className="h-4 w-1/2 rounded bg-gray-200" />
+                  <div className="h-4 w-1/3 rounded bg-gray-200" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="rounded-lg bg-white p-12 text-center shadow-sm">
+            <MapPin className="mx-auto h-10 w-10 text-gray-300" />
+            <h3 className="mt-4 text-lg font-semibold text-gray-900">
+              No stations found
+            </h3>
+            <p className="mt-1 text-sm text-gray-500">
+              Try a different search, remove filters, or pick another city.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((station) => (
+              <div
+                key={station.id}
+                className="group rounded-lg bg-white shadow-md transition hover:shadow-lg"
+              >
+                <div className="flex h-32 items-center justify-between bg-gradient-to-br from-green-50 to-emerald-100 px-6">
+                  <Battery className="h-10 w-10 text-green-600 transition group-hover:scale-110" />
+                  <span className="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">Live status unknown</span>
+                </div>
+                <div className="p-6">
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    {station.name}
+                  </h3>
+                  <div className="mt-2 flex items-start text-sm text-gray-500">
+                    <MapPin className="mr-1 mt-0.5 h-4 w-4 shrink-0" />
+                    {station.address || 'Address not available'}
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {station.types.length > 0 ? (
+                      station.types.slice(0, 4).map((type) => (
+                        <span
+                          key={type}
+                          className="inline-flex items-center rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700"
+                        >
+                          <Zap className="mr-1 h-3 w-3" />
+                          {type}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="inline-flex items-center rounded-full bg-gray-50 px-3 py-1 text-xs font-medium text-gray-600">
+                        Connector info unavailable
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-4 flex items-center justify-between">
+                    <div className="text-sm text-gray-500">
+                      {station.powerKw ? (
+                        <span className="font-medium text-gray-700">
+                          {station.powerKw} kW
+                        </span>
+                      ) : (
+                        'Power N/A'
+                      )}
+                      <span className="mx-1">·</span>
+                      {station.totalPoints}{' '}
+                      {station.totalPoints === 1 ? 'point' : 'points'}
+                    </div>
+                    <p className="mt-3 text-xs text-gray-500">Availability: unknown · Live power status: unknown</p>
+                    {station.lat !== null && station.lng !== null && (
+                      <a
+                        href={`https://www.google.com/maps/dir/?api=1&destination=${station.lat},${station.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-green-500"
+                      >
+                        Directions
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {!isSampleData(stations) && stations.length > 0 && (
+          <p className="mt-8 text-center text-xs text-gray-400">
+            Station data from Open Charge Map (CC BY 4.0).
+          </p>
+        )}
       </div>
     </div>
   );

@@ -1,260 +1,280 @@
-import React, { useState } from 'react';
-import { Battery, Navigation2, AlertTriangle, Check, Zap, ThermometerSun } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Battery, AlertTriangle, Check, Zap, ThermometerSun, CloudRain, Car, Gauge, IndianRupee, Clock } from 'lucide-react';
+import { vehicles, vehicleById, vehicleLabel, type Vehicle } from '../data/vehicles';
 
-interface CalculationResult {
-  canReach: boolean;
-  estimatedRange: number;
-  alternatives?: typeof mockStations;
-}
+type Weather = 'normal' | 'hot' | 'rainy' | 'cold';
+type Traffic = 'light' | 'moderate' | 'heavy';
 
-const mockStations = [
-  {
-    id: 1,
-    name: 'Tata Power Charging Station',
-    distance: 15.5,
-    available: true,
-  },
-  {
-    id: 2,
-    name: 'EESL Charging Hub',
-    distance: 12.2,
-    available: true,
-  },
-  {
-    id: 3,
-    name: 'Ather Grid',
-    distance: 8.7,
-    available: false,
-  },
-];
+const weatherFactors: Record<Weather, { factor: number; label: string }> = {
+  normal: { factor: 1, label: 'Normal' },
+  hot: { factor: 0.88, label: 'Hot (35°C+)' },
+  rainy: { factor: 0.92, label: 'Rainy' },
+  cold: { factor: 0.85, label: 'Cold (below 10°C)' },
+};
 
-const vehicleModels = [
-  { id: 'tata-nexon', name: 'Tata Nexon EV', range: 465 },
-  { id: 'mg-zs', name: 'MG ZS EV', range: 461 },
-  { id: 'hyundai-kona', name: 'Hyundai Kona Electric', range: 452 },
-  { id: 'mahindra-xuv400', name: 'Mahindra XUV400', range: 456 },
-  { id: 'ather-450x', name: 'Ather 450X', range: 146 },
-  { id: 'ola-s1', name: 'Ola S1 Pro', range: 181 },
-];
+const trafficFactors: Record<Traffic, number> = { light: 1, moderate: 0.92, heavy: 0.85 };
+const AC_FACTOR = 0.95;
+
+const HOME_TARIFF_INR = 8; // ₹/kWh, average domestic tariff
+const PUBLIC_TARIFF_INR = 18; // ₹/kWh, typical public DC fast charging
+
+const inputClass =
+  'mt-2 block w-full rounded-lg border-0 py-3 pl-3 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-green-600';
+
+type Result = {
+  vehicle: Vehicle;
+  batteryPct: number;
+  weather: Weather;
+  traffic: Traffic;
+  acOn: boolean;
+  tripKm: number | null;
+  rangeKm: number;
+  fullChargeCostHome: number;
+  fullChargeCostPublic: number;
+  chargeTimeDcMin: number | null;
+};
 
 export default function BatteryCalculator() {
-  const [batteryPercentage, setBatteryPercentage] = useState(80);
-  const [selectedStation, setSelectedStation] = useState('');
-  const [selectedVehicle, setSelectedVehicle] = useState('');
-  const [result, setResult] = useState<CalculationResult | null>(null);
-  const [weather, setWeather] = useState('normal'); // normal, hot, rainy
+  const [vehicleId, setVehicleId] = useState('');
+  const [batteryPct, setBatteryPct] = useState(80);
+  const [weather, setWeather] = useState<Weather>('normal');
+  const [traffic, setTraffic] = useState<Traffic>('moderate');
+  const [acOn, setAcOn] = useState(true);
+  const [tripDistance, setTripDistance] = useState('');
+  const [result, setResult] = useState<Result | null>(null);
 
-  const calculateRange = () => {
-    const vehicle = vehicleModels.find(v => v.id === selectedVehicle);
+  const grouped = useMemo(() => {
+    const g: Record<Vehicle['type'], Vehicle[]> = { car: [], scooter: [], bike: [], rickshaw: [] };
+    for (const v of vehicles) g[v.type].push(v);
+    for (const key of Object.keys(g) as Vehicle['type'][]) {
+      g[key].sort((a, b) => vehicleLabel(a).localeCompare(vehicleLabel(b)));
+    }
+    return g;
+  }, []);
+
+  const typeLabels: Record<Vehicle['type'], string> = {
+    car: 'Cars',
+    scooter: 'Scooters',
+    bike: 'Bikes',
+    rickshaw: 'Auto Rickshaws',
+  };
+
+  const calculate = () => {
+    const vehicle = vehicleById(vehicleId);
     if (!vehicle) return;
 
-    // Apply weather factors
-    let weatherFactor = 1;
-    switch (weather) {
-      case 'hot':
-        weatherFactor = 0.85; // 15% reduction in hot weather
-        break;
-      case 'rainy':
-        weatherFactor = 0.9; // 10% reduction in rainy weather
-        break;
-    }
+    const wf = weatherFactors[weather].factor;
+    const rangeKm = vehicle.rangeKm * (batteryPct / 100) * wf * trafficFactors[traffic] *
+      (acOn && vehicle.type === 'car' ? AC_FACTOR : 1);
 
-    const estimatedRange = (vehicle.range * (batteryPercentage / 100)) * weatherFactor;
-    const selectedStationData = mockStations.find(station => station.id.toString() === selectedStation);
-    
-    if (selectedStationData) {
-      const canReach = estimatedRange >= selectedStationData.distance;
-      setResult({
-        canReach,
-        estimatedRange,
-        alternatives: canReach ? undefined : mockStations
-          .filter(s => s.id.toString() !== selectedStation && s.available && s.distance < estimatedRange)
-          .sort((a, b) => a.distance - b.distance),
-      });
-    }
+    const fullChargeCostHome = Math.round(vehicle.batteryKwh * HOME_TARIFF_INR);
+    const fullChargeCostPublic = Math.round(vehicle.batteryKwh * PUBLIC_TARIFF_INR);
+    const chargeTimeDcMin =
+      vehicle.chargeKwDc > 0
+        ? Math.round(((vehicle.batteryKwh * 0.8) / vehicle.chargeKwDc) * 60) // 0–80% on DC
+        : null;
+
+    setResult({ vehicle, batteryPct, weather, traffic, acOn, tripKm: tripDistance === '' ? null : Number(tripDistance), rangeKm, fullChargeCostHome, fullChargeCostPublic, chargeTimeDcMin });
   };
 
   return (
-    <div className="bg-gray-50 pt-16">
-      <div className="mx-auto max-w-7xl px-6 py-24 sm:py-32 lg:px-8">
-        <div className="mx-auto max-w-2xl lg:mx-0">
+    <div className="min-h-screen bg-gray-50 pt-16">
+      <div className="mx-auto max-w-7xl px-6 py-12 lg:px-8">
+        <div className="max-w-2xl">
           <h2 className="text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">
-            Indian EV Range Calculator
+            EV Range Calculator
           </h2>
-          <p className="mt-6 text-lg leading-8 text-gray-600">
-            Calculate your EV range considering Indian weather conditions and traffic patterns.
+          <p className="mt-4 text-lg leading-8 text-gray-600">
+            Built on India's EV line-up — cars, scooters, bikes and auto
+            rickshaws — with real battery sizes, Indian tariffs, and city
+            traffic and weather conditions. Works for global models too.
           </p>
         </div>
 
-        <div className="mt-16 grid grid-cols-1 gap-8 lg:grid-cols-2">
-          {/* Calculator Form */}
-          <div className="bg-white rounded-lg shadow-sm p-8">
+        <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-2">
+          {/* Inputs */}
+          <div className="rounded-xl bg-white p-8 shadow-sm">
             <div className="space-y-8">
-              {/* Vehicle Selection */}
               <div>
-                <label htmlFor="vehicle" className="block text-sm font-medium leading-6 text-gray-900">
-                  Select Your Vehicle
+                <label htmlFor="vehicle" className="flex items-center gap-2 text-sm font-medium text-gray-900">
+                  <Car className="h-4 w-4 text-gray-400" />
+                  Select your vehicle
                 </label>
-                <select
-                  id="vehicle"
-                  value={selectedVehicle}
-                  onChange={(e) => setSelectedVehicle(e.target.value)}
-                  className="mt-2 block w-full rounded-md border-0 py-3 pl-3 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-green-600"
-                >
-                  <option value="">Select a vehicle</option>
-                  {vehicleModels.map((vehicle) => (
-                    <option key={vehicle.id} value={vehicle.id}>
-                      {vehicle.name} ({vehicle.range} km range)
-                    </option>
+                <select id="vehicle" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} className={inputClass}>
+                  <option value="">Choose a vehicle…</option>
+                  {(Object.keys(grouped) as Vehicle['type'][]).map((type) => (
+                    <optgroup key={type} label={typeLabels[type]}>
+                      {grouped[type].map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {vehicleLabel(v)} — {v.batteryKwh} kWh, {v.rangeKm} km
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </div>
 
-              {/* Battery Percentage Slider */}
               <div>
-                <label htmlFor="battery" className="block text-sm font-medium leading-6 text-gray-900">
-                  Current Battery Percentage
+                <label htmlFor="battery" className="block text-sm font-medium text-gray-900">
+                  Current battery level
                 </label>
-                <div className="mt-2">
-                  <div className="flex items-center gap-4">
-                    <Battery className={`h-6 w-6 ${
-                      batteryPercentage > 80 ? 'text-green-600' :
-                      batteryPercentage > 20 ? 'text-yellow-600' :
-                      'text-red-600'
-                    }`} />
-                    <input
-                      type="range"
-                      id="battery"
-                      min="0"
-                      max="100"
-                      value={batteryPercentage}
-                      onChange={(e) => setBatteryPercentage(Number(e.target.value))}
-                      className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
-                    />
-                    <span className="text-sm font-medium text-gray-900">{batteryPercentage}%</span>
-                  </div>
+                <div className="mt-3 flex items-center gap-4">
+                  <Battery
+                    className={`h-6 w-6 shrink-0 ${
+                      batteryPct > 60 ? 'text-green-600' : batteryPct > 20 ? 'text-yellow-500' : 'text-red-500'
+                    }`}
+                  />
+                  <input
+                    type="range"
+                    id="battery"
+                    min="5"
+                    max="100"
+                    value={batteryPct}
+                    onChange={(e) => setBatteryPct(Number(e.target.value))}
+                    className="h-2 flex-1 cursor-pointer appearance-none rounded-lg bg-gray-200 accent-green-600"
+                  />
+                  <span className="w-12 text-right text-sm font-semibold text-gray-900">{batteryPct}%</span>
                 </div>
               </div>
 
-              {/* Weather Conditions */}
               <div>
-                <label className="block text-sm font-medium leading-6 text-gray-900">
-                  Weather Conditions
-                </label>
-                <div className="mt-2 grid grid-cols-3 gap-3">
-                  {[
-                    { id: 'normal', label: 'Normal', icon: Zap },
-                    { id: 'hot', label: 'Hot', icon: ThermometerSun },
-                    { id: 'rainy', label: 'Rainy', icon: AlertTriangle },
-                  ].map((condition) => (
+                <span className="block text-sm font-medium text-gray-900">Weather conditions</span>
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {(
+                    [
+                      { id: 'normal', icon: Zap },
+                      { id: 'hot', icon: ThermometerSun },
+                      { id: 'rainy', icon: CloudRain },
+                      { id: 'cold', icon: AlertTriangle },
+                    ] as { id: Weather; icon: typeof Zap }[]
+                  ).map(({ id, icon: Icon }) => (
                     <button
-                      key={condition.id}
+                      key={id}
                       type="button"
-                      onClick={() => setWeather(condition.id)}
-                      className={`flex items-center justify-center gap-2 rounded-lg border p-3 text-sm ${
-                        weather === condition.id
-                          ? 'border-green-600 bg-green-50 text-green-600'
+                      onClick={() => setWeather(id)}
+                      className={`flex flex-col items-center gap-1.5 rounded-lg border p-3 text-xs font-medium transition sm:text-sm ${
+                        weather === id
+                          ? 'border-green-600 bg-green-50 text-green-700'
                           : 'border-gray-200 text-gray-600 hover:bg-gray-50'
                       }`}
                     >
-                      <condition.icon className="h-5 w-5" />
-                      {condition.label}
+                      <Icon className="h-5 w-5" />
+                      {weatherFactors[id].label}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Station Selection */}
               <div>
-                <label htmlFor="station" className="block text-sm font-medium leading-6 text-gray-900">
-                  Destination Charging Station
-                </label>
-                <select
-                  id="station"
-                  value={selectedStation}
-                  onChange={(e) => setSelectedStation(e.target.value)}
-                  className="mt-2 block w-full rounded-md border-0 py-3 pl-3 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-green-600"
-                >
-                  <option value="">Select a station</option>
-                  {mockStations.map((station) => (
-                    <option key={station.id} value={station.id}>
-                      {station.name} ({station.distance} km)
-                    </option>
-                  ))}
+                <label htmlFor="traffic" className="block text-sm font-medium text-gray-900">Traffic conditions</label>
+                <select id="traffic" value={traffic} onChange={(e) => setTraffic(e.target.value as Traffic)} className={inputClass}>
+                  <option value="light">Light</option>
+                  <option value="moderate">Moderate</option>
+                  <option value="heavy">Heavy / stop-and-go</option>
                 </select>
               </div>
 
-              {/* Calculate Button */}
+              <div>
+                <label htmlFor="trip-distance" className="block text-sm font-medium text-gray-900">Trip distance in km (optional)</label>
+                <input id="trip-distance" type="number" min="0" step="any" value={tripDistance} onChange={(e) => setTripDistance(e.target.value)} className={inputClass} />
+              </div>
+
+              {vehicleById(vehicleId)?.type === 'car' && (
+                <label className="flex items-center gap-3 text-sm text-gray-900">
+                  <input
+                    type="checkbox"
+                    checked={acOn}
+                    onChange={(e) => setAcOn(e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-600"
+                  />
+                  Air conditioning on
+                </label>
+              )}
+
               <button
-                onClick={calculateRange}
-                disabled={!selectedStation || !selectedVehicle}
-                className="w-full rounded-full bg-green-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-green-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                onClick={calculate}
+                disabled={!vehicleId || (tripDistance !== '' && (!Number.isFinite(Number(tripDistance)) || Number(tripDistance) < 0))}
+                className="w-full rounded-full bg-green-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Calculate Range
+                Calculate range
               </button>
             </div>
           </div>
 
-          {/* Results Display */}
-          <div className="bg-white rounded-lg shadow-sm p-8">
-            <h3 className="text-lg font-semibold text-gray-900 mb-6">Results</h3>
-            
+          {/* Results */}
+          <div className="rounded-xl bg-white p-8 shadow-sm">
+            <h3 className="text-lg font-semibold text-gray-900">Results</h3>
+            {result && <p className="mt-1 text-xs text-gray-500">Results use the inputs from the last calculation.</p>}
+
             {result ? (
-              <div className="space-y-6">
-                <div className={`rounded-lg p-4 ${
-                  result.canReach ? 'bg-green-50' : 'bg-yellow-50'
-                }`}>
-                  <div className="flex items-start">
-                    {result.canReach ? (
-                      <Check className="h-5 w-5 text-green-600 mt-0.5" />
-                    ) : (
-                      <AlertTriangle className="h-5 w-5 text-yellow-600 mt-0.5" />
-                    )}
-                    <div className="ml-3">
-                      <h4 className={`text-sm font-medium ${
-                        result.canReach ? 'text-green-800' : 'text-yellow-800'
-                      }`}>
-                        {result.canReach
-                          ? 'You can reach this station!'
-                          : 'This station is out of range'}
-                      </h4>
-                      <p className="mt-2 text-sm text-gray-600">
-                        Estimated range: {Math.round(result.estimatedRange)} km
-                      </p>
-                    </div>
+              <div className="mt-6 space-y-5">
+                <div className="rounded-xl bg-gradient-to-br from-green-50 to-emerald-100 p-6 text-center">
+                  <p className="text-sm font-medium text-green-700">Estimated range from {result.batteryPct}%</p>
+                  <p className="mt-2 text-5xl font-bold text-green-800">{Math.round(result.rangeKm)} km</p>
+                  <p className="mt-2 text-xs text-green-600">
+                    {vehicleLabel(result.vehicle)} · {weatherFactors[result.weather].label}
+                    {' conditions'} · {result.traffic} traffic
+                    {result.vehicle.type === 'car' ? (result.acOn ? ' · AC on' : ' · AC off') : ''}
+                  </p>
+                  <p className="mt-2 text-xs text-green-700">Approximate only: actual range varies with speed, terrain, battery health and driving. Allow a safety margin.</p>
+                  {result.tripKm !== null && <p className="mt-3 text-sm font-medium">{result.tripKm <= result.rangeKm ? 'Trip distance is within the estimated range; allow a reserve.' : 'Trip distance exceeds the estimated range; plan a charging stop.'}</p>}
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="rounded-lg border border-gray-100 p-4">
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                      <IndianRupee className="h-3.5 w-3.5" /> Full charge at home
+                    </p>
+                    <p className="mt-1 text-xl font-semibold text-gray-900">₹{result.fullChargeCostHome}</p>
+                    <p className="text-xs text-gray-400">≈ ₹{HOME_TARIFF_INR}/kWh domestic tariff</p>
+                  </div>
+                  <div className="rounded-lg border border-gray-100 p-4">
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                      <Zap className="h-3.5 w-3.5" /> Full charge at fast charger
+                    </p>
+                    <p className="mt-1 text-xl font-semibold text-gray-900">₹{result.fullChargeCostPublic}</p>
+                    <p className="text-xs text-gray-400">≈ ₹{PUBLIC_TARIFF_INR}/kWh public DC charging</p>
+                  </div>
+                  <div className="rounded-lg border border-gray-100 p-4">
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                      <Gauge className="h-3.5 w-3.5" /> Battery capacity
+                    </p>
+                    <p className="mt-1 text-xl font-semibold text-gray-900">{result.vehicle.batteryKwh} kWh</p>
+                    <p className="text-xs text-gray-400">{result.vehicle.connector} connector</p>
+                  </div>
+                  <div className="rounded-lg border border-gray-100 p-4">
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                      <Clock className="h-3.5 w-3.5" /> DC fast charge 0–80%
+                    </p>
+                    <p className="mt-1 text-xl font-semibold text-gray-900">
+                      {result.chargeTimeDcMin !== null ? `${result.chargeTimeDcMin} min` : 'AC only'}
+                    </p>
+                    <p className="text-xs text-gray-400">
+                      {result.vehicle.chargeKwDc > 0 ? `${result.vehicle.chargeKwDc} kW peak` : 'No DC charging'}
+                    </p>
                   </div>
                 </div>
 
-                {!result.canReach && result.alternatives && result.alternatives.length > 0 && (
-                  <div>
-                    <h4 className="text-sm font-medium text-gray-900 mb-3">
-                      Alternative Stations Within Range
-                    </h4>
-                    <ul className="space-y-3">
-                      {result.alternatives.map((station) => (
-                        <li
-                          key={station.id}
-                          className="flex items-center justify-between rounded-lg border border-gray-200 p-4"
-                        >
-                          <div className="flex items-center">
-                            <Navigation2 className="h-5 w-5 text-gray-400 mr-3" />
-                            <div>
-                              <p className="text-sm font-medium text-gray-900">{station.name}</p>
-                              <p className="text-sm text-gray-500">{station.distance} km away</p>
-                            </div>
-                          </div>
-                          <button className="rounded-full bg-green-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-green-500">
-                            Select
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
+                {result.rangeKm < 40 && (
+                  <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    Range below 40 km — plan a charge stop soon.
+                  </div>
+                )}
+                {result.rangeKm >= 40 && (
+                  <div className="flex items-start gap-2 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0" />
+                    Compare stations on the Charging Stations page and allow a reserve when planning top-ups.
                   </div>
                 )}
               </div>
             ) : (
-              <div className="text-center text-gray-500 py-12">
-                Select your vehicle and destination station to calculate range
+              <div className="flex h-64 flex-col items-center justify-center py-12 text-center text-gray-400">
+                <Gauge className="h-10 w-10" />
+                <p className="mt-3 max-w-xs text-sm">
+                  Pick your vehicle and battery level, then calculate to see your
+                  real-world range and charging costs.
+                </p>
               </div>
             )}
           </div>
