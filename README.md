@@ -1,80 +1,227 @@
+<div align="center">
+
 # Plug & Power
 
-## Run locally
+### A smarter starting point for your electric journey
 
-Install Node.js, run `npm ci`, then run `npm run dev`. Configure
-`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env` for the
-Supabase project used by the app.
+Find charging stations, estimate your range, plan a trip and follow EV news
+in one India-focused app.
 
-The phone number and office address on the contact page are examples, not
-working contact details. Replace them in `src/data/contact.ts` before use.
+[![Live app](https://img.shields.io/badge/Explore_the_app-plugpower.vercel.app-16a34a?style=for-the-badge)](https://plugpower.vercel.app/)
+[![React](https://img.shields.io/badge/React-18-087ea4?style=flat-square&logo=react)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Supabase](https://img.shields.io/badge/Supabase-Backend-3ecf8e?style=flat-square&logo=supabase)](https://supabase.com/)
+[![Vite](https://img.shields.io/badge/Vite-5-646cff?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
 
-For email confirmation, add `http://localhost:5173/dashboard` (and the
-equivalent `127.0.0.1` address if used) to the Supabase Authentication URL
-Configuration redirect allow list. Add the deployed app's dashboard URL when
-deploying. Sign-up details are stored in user metadata and the profile is
-created on the first authenticated visit; users can complete their profile
-if a username is already taken or details are missing.
+**[Live app](https://plugpower.vercel.app/)** &nbsp; | &nbsp;
+**[Quick start](#quick-start)** &nbsp; | &nbsp;
+**[Backend setup](#backend-setup)** &nbsp; | &nbsp;
+**[Known limitations](#known-limitations)**
 
-## Tracking setup
+</div>
 
-Apply the migrations in `supabase/migrations` to the configured Supabase
-project, including `20261209140000_create_tracking_tables.sql`, using the
-Supabase SQL editor or a linked Supabase CLI project. The migration creates
-owner-scoped row-level security policies. Users must sign in to add and
-manage their own charging sessions and benefit records. Monthly reports are
-computed from manually entered sessions. Benefit amounts and statuses are
-self-reported and do not establish eligibility or payment under FAME II.
-To run the monthly-report tests with Node.js 24 or later, use
-`node --test tests/monthlyReport.test.mjs`.
+---
 
-The range calculator uses approximate, user-selected traffic and weather
-factors, not live conditions. Keep a safety margin when planning a trip.
+## Explore
 
-Station listings use the `stations` Supabase Edge Function and an Open Charge
-Map API key configured server-side as `OPENCHARGEMAP_API_KEY`. Deploy the
-function after changing it. The directory does not provide a connected
-real-time operator feed; connector availability and live power status are
-shown as unknown. Listings or sample stations must not be interpreted as
-live availability.
+| Feature | What you can do |
+| --- | --- |
+| [Charging stations](https://plugpower.vercel.app/stations) | Browse nearby stations from Open Charge Map. |
+| [Trip planner](https://plugpower.vercel.app/trip-planner) | Search for places or select points on a map, estimate a route, and discover possible charging stops. |
+| [Range & cost calculator](https://plugpower.vercel.app/calculator) | Estimate range and charging cost using vehicle, traffic, weather and tariff inputs. |
+| [Your dashboard](https://plugpower.vercel.app/dashboard) | Sign in to record charging sessions and self-reported benefits, and see monthly summaries. |
+| EV updates | Read recent Google News headlines from [around the world](https://plugpower.vercel.app/updates/world) or [India](https://plugpower.vercel.app/updates/india). |
 
-## Trip planner setup
+> **Before you travel:** routes, range, costs and charging times are estimates.
+> Check the station's compatibility, access and operating status independently.
 
-The trip planner uses OpenRouteService for place search and driving directions.
-Create an API key and configure it as the Supabase Edge Function secret
-`OPENROUTESERVICE_API_KEY`; do not put it in a frontend environment variable.
-Apply `20261214120000_create_saved_trips_and_stations.sql` and
-`20261214130000_limit_routing_requests.sql` before deploying the `routing` and
-updated `stations` functions. Saved trips and favourite stations are private
-to the signed-in user. Routing requests share a server-side limit of 120 per
-minute and 1,000 per UTC day. The limit protects the provider quota but does
-not prevent one visitor from consuming the shared budget; monitor usage and
-add gateway-level per-client limits for a public deployment. The routing
-function fails closed if the budget database is unavailable.
+## Quick start
+
+### 1. Prerequisites
+
+- [Node.js 24](https://nodejs.org/) and npm. Node 24 is also needed for the
+  included tests that import TypeScript directly.
+- Git.
+- A Supabase project with the app's migrations and Edge Functions deployed.
+  See [Backend setup](#backend-setup) to create your own.
+
+### 2. Clone and install
+
+Run these commands in a terminal:
+
+```sh
+git clone https://github.com/12Rishit/PlugPower.git
+cd PlugPower
+npm ci
+```
+
+### 3. Configure the frontend
+
+Create a file named `.env` in the project root:
+
+```dotenv
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+```
+
+Find the project URL and **anon** key in your Supabase project's API settings.
+These values identify the backend used by your local frontend. Use your own
+project or one you have permission to access.
+
+> `VITE_` variables are included in browser code. Never put a Supabase
+> service-role key, Open Charge Map key, or OpenRouteService key in `.env`
+> as a `VITE_` variable. The `.env` file is ignored by Git.
+
+### 4. Start the app
+
+```sh
+npm run dev
+```
+
+Open the localhost URL printed by Vite, normally
+[http://localhost:5173](http://localhost:5173). If you change `.env`, restart
+the development server.
+
+<details>
+<summary><strong>Windows tip: Node or npm is not recognized</strong></summary>
+
+Install Node.js and reopen your terminal. If you use a portable Node
+installation, add its folder to `PATH` in the terminal you are using. The
+syntax differs between Command Prompt and PowerShell. For example, in
+**Command Prompt**:
+
+```bat
+set "PATH=C:\path\to\node;%PATH%"
+```
+
+Replace `C:\path\to\node` with the folder containing `node.exe` and `npm.cmd`.
+Check with `node --version` and `npm --version`.
+
+</details>
+
+## Backend setup
+
+The local Vite frontend connects to the Supabase project in `.env`; starting
+Vite does **not** start a local database or local Edge Functions.
+
+<details>
+<summary><strong>Set up your own Supabase project</strong></summary>
+
+1. Create a [Supabase project](https://supabase.com/) and add its URL and anon
+   key to `.env` as shown above.
+2. Log in and link the Supabase CLI from the project root. Replace the
+   placeholder with your project reference:
+
+   ```sh
+   npx supabase login
+   npx supabase link --project-ref YOUR_PROJECT_REF
+   npx supabase db push
+   ```
+
+   Review the target project and migrations before confirming. The migrations
+   create profiles, tracking tables, saved trips, favourites and the shared
+   routing budget, with owner-scoped policies for personal data.
+3. Obtain API keys from [Open Charge Map](https://openchargemap.org/) and
+   [OpenRouteService](https://openrouteservice.org/). Create a separate
+   `.env.supabase.local` file in the project root:
+
+   ```dotenv
+   OPENCHARGEMAP_API_KEY=YOUR_OPEN_CHARGE_MAP_KEY
+   OPENROUTESERVICE_API_KEY=YOUR_OPENROUTESERVICE_KEY
+   ```
+
+   Upload the keys as Edge Function secrets:
+
+   ```sh
+   npx supabase secrets set --env-file .env.supabase.local
+   ```
+
+   This file matches the Git ignore rules. Keep it private and never commit
+   keys. Supabase supplies its own URL and service-role key to hosted functions.
+4. Deploy the public Edge Functions:
+
+   ```sh
+   npx supabase functions deploy stations --no-verify-jwt --use-api
+   npx supabase functions deploy routing --no-verify-jwt --use-api
+   npx supabase functions deploy news --no-verify-jwt --use-api
+   ```
+
+   These endpoints are public; `--no-verify-jwt` disables gateway JWT
+   verification for them. The routing quota is shared across visitors, not
+   per client. Monitor usage and add gateway-level per-client limits before
+   a public deployment.
+5. In Supabase Authentication URL Configuration, allow
+   `http://localhost:5173/dashboard` for email-confirmation redirects. Add
+   the equivalent `127.0.0.1` URL if you use it, and your deployed dashboard
+   URL for production. Sign-up details are stored in user metadata; a profile
+   is created on the first authenticated visit. Users can complete it if
+   details are missing or a username is already taken.
+
+</details>
+
+<details>
+<summary><strong>How the services fit together</strong></summary>
+
+| Service | Purpose |
+| --- | --- |
+| Supabase Auth & database | Accounts, profiles, charging sessions, benefit records, saved trips and favourites. |
+| Supabase Edge Functions | Server-side access to station, routing and news providers. |
+| Open Charge Map | Station directory; an API key is required. |
+| OpenRouteService | Place search and driving estimates; an API key is required. |
+| OpenStreetMap | Map tiles for choosing trip endpoints. Follow its tile usage policy or use an appropriate provider for production traffic. |
+| Google News RSS | English-language headlines and links, without an API key. |
 
 The planner sends entered places and coordinates to OpenRouteService and
-queries Open Charge Map near the route. Users can also choose either endpoint
-on an OpenStreetMap map or enter coordinates; map tiles are requested from
-OpenStreetMap, and browser location is requested only when the user chooses
-that option. OpenStreetMap's public tile service is subject to its usage
-policy; use an appropriate tile provider for production traffic. Not every
-building, address, or road is mapped, so an exact point may still not be
-routable. Results show possible first stops,
-not a complete multi-stop itinerary. Up to 100 nearby matching stations are
-checked using estimated driving distance from the starting place; the road
-route can differ from the original route, and snapped coordinates may not
-reflect actual station access. Connector and vehicle data can be incomplete
-or inaccurate. Range, road distance, cost, and charging times are estimates;
-confirm compatibility, access, and station operation before travelling.
-Notifications require browser permission and service-worker support and are
-triggered only when a trip is planned while the page is open. They do not
-monitor the vehicle's battery.
+queries Open Charge Map near the route. Browser location is requested only
+when the user chooses it. Routing has a shared limit of 120 requests per
+minute and 1,000 per UTC day; it fails closed if the budget database is
+unavailable.
 
-## EV news setup
+</details>
 
-Deploy the public `news` Supabase Edge Function to enable worldwide and India
-EV news pages. It fetches Google News RSS search results without an API key;
-the interface displays headlines, publishers and dates with links rather than
-republishing articles. Results are in English, limited to 30 per page, and may
-be cached for up to 15 minutes. Google can change or block access to its feed;
-the page displays an error and links to Google News when that happens.
+## Development
+
+```sh
+npm run dev       # Start the development server
+npm run build     # Build for production
+npm run preview   # Preview a production build
+npm run lint      # Run ESLint
+node --test       # Run the included tests (Node 24)
+```
+
+The app is built with React, TypeScript, Vite, Tailwind CSS, Leaflet and
+Supabase. Frontend code lives in `src/`, Edge Functions and migrations in
+`supabase/`, and focused tests in `tests/`. Vercel rewrites client-side routes
+to the app entry point.
+
+## Known limitations
+
+- **Station availability:** listings are not connected to a live operator
+  feed. Connector availability and power status are unknown; sample stations
+  are not live data.
+- **Trip planning:** mapped addresses and roads can be incomplete. Results
+  suggest possible first stops, not a complete multi-stop itinerary. Up to
+  100 matching nearby stations are checked using estimated driving distance
+  from the start; road routes and snapped coordinates may not represent
+  actual station access. Connector and vehicle data can be inaccurate.
+- **Notifications:** require permission and service-worker support. They are
+  triggered when a trip is planned while the page is open; they do not
+  monitor the vehicle's battery.
+- **Tracking:** sessions and FAME II benefits are manually entered. Benefit
+  amounts and statuses do not establish eligibility or payment. Monthly
+  reports use the recorded sessions.
+- **News:** headlines are fetched on page load or region change, not
+  continuously. Each page shows up to 30 English-language results from the
+  past 14 days; responses may be cached for up to 15 minutes. Google can
+  change or block its feed, in which case the page shows an error and a
+  Google News link.
+- **Contact and footer:** the contact form does not send messages. The phone
+  number and Bengaluru address are examples, not working contact details;
+  replace them in `src/data/contact.ts`. Privacy and terms pages and social
+  links are not yet implemented.
+
+---
+
+<div align="center">
+  Built for curious EV drivers and more informed journeys.
+</div>
