@@ -141,7 +141,9 @@ npm ci
 
 ### 3. Configure the frontend
 
-Create a file named `.env` in the project root:
+Copy `.env.example` to `.env` in the project root. For example, run
+`copy .env.example .env` in Windows Command Prompt, or
+`cp .env.example .env` in PowerShell, macOS or Linux. Edit `.env`:
 
 ```dotenv
 VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
@@ -276,7 +278,9 @@ node --test       # Run the included tests (Node 24)
 The app is built with React, TypeScript, Vite, Tailwind CSS, Leaflet and
 Supabase. Frontend code lives in `src/`, Edge Functions and migrations in
 `supabase/`, and focused tests in `tests/`. Vercel rewrites client-side routes
-to the app entry point.
+to the app entry point. GitHub Actions runs lint, tests and a build on pushes
+and pull requests using placeholder frontend configuration; it does not
+connect to a live Supabase project.
 
 ## Known limitations
 
@@ -303,6 +307,10 @@ to the app entry point.
   number and Bengaluru address are examples, not working contact details;
   replace them in `src/data/contact.ts`. Privacy and terms pages and social
   links are not yet implemented.
+
+## License
+
+Distributed under the [MIT License](LICENSE).
 
 ---
 
