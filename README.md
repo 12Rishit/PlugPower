@@ -15,6 +15,7 @@ in one India-focused app.
 
 **[Live app](https://plugpower.vercel.app/)** &nbsp; | &nbsp;
 **[Quick start](#quick-start)** &nbsp; | &nbsp;
+**[System design](#system-design)** &nbsp; | &nbsp;
 **[Backend setup](#backend-setup)** &nbsp; | &nbsp;
 **[Known limitations](#known-limitations)**
 
@@ -34,6 +35,89 @@ in one India-focused app.
 
 > **Before you travel:** routes, range, costs and charging times are estimates.
 > Check the station's compatibility, access and operating status independently.
+
+## System design
+
+The browser runs the React app served by Vercel. It talks directly to Supabase
+for authentication and personal data, and calls Edge Functions for external
+services. Provider API keys stay on the backend.
+
+```mermaid
+flowchart TB
+    Visitor([Visitor]) -->|Opens website| Vercel[Vercel hosting]
+    Vercel -->|Serves frontend| App[React app in browser]
+
+    subgraph Frontend
+        App --> Pages[Pages and components]
+        Pages --> Map[Leaflet map picker]
+        Pages --> Notify[Browser notifications]
+    end
+
+    subgraph Supabase
+        Auth[Supabase Auth]
+        DB[(Postgres database<br/>and row-level security)]
+        Stations[stations function]
+        Routing[routing function]
+        News[news function]
+    end
+
+    Pages -->|Sign in| Auth
+    Pages -->|User records and saved trips| DB
+    Pages -->|Find stations| Stations
+    Pages -->|Places and routes| Routing
+    Pages -->|Headlines| News
+    Routing -->|Shared request budget| DB
+
+    Stations --> OCM[Open Charge Map]
+    Routing --> ORS[OpenRouteService]
+    News --> Google[Google News RSS]
+    Map --> OSM[OpenStreetMap tiles]
+```
+
+### Tech stack
+
+| Layer | Technologies | Role |
+| --- | --- | --- |
+| Frontend | React, TypeScript, React Router | Interactive pages and client-side navigation. |
+| UI & maps | Tailwind CSS, Lucide React, Leaflet | Styling, icons and map-based location selection. |
+| Backend | Supabase Auth, Postgres, Row Level Security, Edge Functions | Authentication, private user data and provider integrations. |
+| External services | Open Charge Map, OpenRouteService, OpenStreetMap, Google News RSS | Station listings, routing, map tiles and news headlines. |
+| Build & hosting | Vite, Node.js, npm, Vercel | Local development, production builds and frontend hosting. |
+
+<details>
+<summary><strong>Website and project structure</strong></summary>
+
+**Website routes**
+
+```text
+/                 Home
+/about            About
+/stations         Charging stations
+/calculator       Range and cost calculator
+/trip-planner     Trip planning and saved trips
+/dashboard        Personal dashboard
+/login            Sign in and sign up
+/updates/world    Worldwide EV news
+/updates/india    India EV news
+/contact          Contact page
+```
+
+**Project folders**
+
+```text
+src/
+  components/     Reusable UI, map picker and tracking
+  context/        Authentication context
+  data/           Feature data and calculation helpers
+  pages/          Website pages
+public/           Static assets and notification service worker
+supabase/
+  functions/      stations, routing and news Edge Functions
+  migrations/     Database schema, policies and routing budget
+tests/            Focused Node.js tests
+```
+
+</details>
 
 ## Quick start
 
