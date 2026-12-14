@@ -62,7 +62,8 @@ Deno.serve(async (req: Request) => {
 
     const params = new URLSearchParams({
       output: "json",
-      compact: "true",
+      compact: "false",
+      verbose: "true",
       latitude: String(latitude),
       longitude: String(longitude),
       distance: String(distanceKm),
@@ -108,6 +109,7 @@ type OcmAddress = {
 
 type OcmConnection = {
   ConnectionTypeTitle?: string;
+  ConnectionType?: { Title?: string };
   PowerKW?: number;
   Quantity?: number;
 };
@@ -127,7 +129,7 @@ function mapStation(poi: OcmPoi) {
   const types = [
     ...new Set(
       connections
-        .map((c) => c.ConnectionTypeTitle)
+        .map((c) => c.ConnectionType?.Title ?? c.ConnectionTypeTitle)
         .filter((t): t is string => Boolean(t)),
     ),
   ];
@@ -145,6 +147,10 @@ function mapStation(poi: OcmPoi) {
     lat: a.Latitude ?? null,
     lng: a.Longitude ?? null,
     types,
+    connections: connections.map((c) => ({
+      type: c.ConnectionType?.Title ?? c.ConnectionTypeTitle ?? null,
+      powerKw: typeof c.PowerKW === "number" && c.PowerKW > 0 ? c.PowerKW : null,
+    })),
     powerKw: powerKw.length ? Math.max(...powerKw) : null,
     totalPoints: totalPoints || 1,
     statusType: poi.StatusType?.IsOperational === true

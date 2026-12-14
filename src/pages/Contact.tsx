@@ -1,5 +1,6 @@
 import React from 'react';
 import { Mail, Phone, MapPin, MessageSquare } from 'lucide-react';
+import { exampleAddress, examplePhone } from '../data/contact';
 
 const contactMethods = [
   {
@@ -10,15 +11,15 @@ const contactMethods = [
   },
   {
     name: 'Phone',
-    description: 'Mon-Fri from 8am to 6pm',
+    description: 'Example number, not in service',
     icon: Phone,
-    contact: '(123) 456-7890',
+    contact: examplePhone,
   },
   {
     name: 'Office',
-    description: 'Come say hello',
+    description: 'Example address, not a real office',
     icon: MapPin,
-    contact: '123 Green Street, Eco City, EC 12345',
+    contact: exampleAddress,
   },
 ];
 

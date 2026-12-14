@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { distanceKm, matrixDistances, projectStations, routeSamples, tripDirectionsUrl } from '../src/data/tripPlanner.ts';
+
+const vehicle = { connector: 'CCS2', chargeKwAc: 7.2, chargeKwDc: 50 };
+const route = [[77, 12], [77.5, 12]];
+const station = (id, lng, type, status = 'unknown') => ({
+  id, name: `Station ${id}`, address: '', lat: 12, lng,
+  statusType: status, connections: [{ type, powerKw: 50 }],
+});
+
+test('matches CCS2 vehicles to Type 2 AC and uses the matching connection power', () => {
+  const stations = [
+    { ...station(1, 77.2, 'Type 2 (Socket Only)'), connections: [{ type: 'Type 2 (Socket Only)', powerKw: 22 }] },
+    { ...station(2, 77.3, 'CCS (Type 2)'), connections: [
+      { type: 'Type 2', powerKw: 22 }, { type: 'CCS (Type 2)', powerKw: 50 },
+    ] },
+  ];
+  const result = projectStations(route, stations, vehicle);
+  assert.deepEqual(result.map((candidate) => [candidate.powerKw, candidate.vehiclePowerKw]), [[22, 7.2], [50, 50]]);
+  assert.deepEqual(projectStations(route, [station(3, 77.2, 'CCS (Type 2)')], { ...vehicle, connector: 'Type 2' }), []);
+});
+
+test('reads road distance and treats unavailable routes separately', () => {
+  const candidates = projectStations(route, [station(1, 77.2, 'CCS Type 2'), station(2, 77.3, 'CCS Type 2')], vehicle);
+  const result = matrixDistances({
+    distances: [[45, null]], sources: [{ location: route[0] }],
+    destinations: [{ location: [77.2, 12] }, null],
+  }, route[0], candidates);
+  assert.deepEqual(result, [45, null]);
+  assert.throws(() => matrixDistances({ distances: [[1]] }, route[0], candidates), /Unexpected road-distance/);
+});
+
+test('directions include the selected origin, destination, and charger waypoint', () => {
+  const params = new URL(tripDirectionsUrl([77, 12], [78, 13], [77.5, 12.5])).searchParams;
+  assert.equal(params.get('origin'), '12,77');
+  assert.equal(params.get('destination'), '13,78');
+  assert.equal(params.get('waypoints'), '12.5,77.5');
+});
+
+test('samples route geometry rather than just its endpoints', () => {
+  const points = routeSamples(route, 20);
+  assert.ok(points.length >= 4);
+  assert.ok(distanceKm(points[0], points[1]) <= 20.1);
+  assert.deepEqual(points.at(-1), route.at(-1));
+});
+
+test('only includes nearby stations with a matching connector', () => {
+  const stations = [
+    station(1, 77.2, 'CCS (Type 2)'),
+    station(2, 77.3, 'CCS (Type 1)'),
+    station(3, 77.4, 'CCS (Type 2)', 'not-operational'),
+    { ...station(4, 77.2, 'CCS (Type 2)'), lat: 15 },
+    { ...station(5, 77.2, 'CCS (Type 2)'), connections: undefined },
+  ];
+  const result = projectStations(route, stations, vehicle);
+  assert.deepEqual(result.map((candidate) => candidate.station.id), [1]);
+  assert.ok(result[0].progressKm > 20);
+  assert.ok(result[0].distanceFromRouteKm < 0.1);
+});

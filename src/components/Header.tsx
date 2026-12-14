@@ -1,7 +1,6 @@
-import React from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plug, Menu, X, User as UserIcon, LogOut } from 'lucide-react';
-import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 
 const navigation = [
@@ -9,6 +8,8 @@ const navigation = [
   { name: 'About', href: '/about' },
   { name: 'Charging Stations', href: '/stations' },
   { name: 'Battery Range Calculator', href: '/calculator' },
+  { name: 'Trip Planner', href: '/trip-planner' },
+  { name: 'EV News', href: '/updates' },
   { name: 'Dashboard', href: '/dashboard' },
   { name: 'Contact Us', href: '/contact' },
 ];
@@ -18,14 +19,23 @@ export default function Header() {
   const { session, profile, signOut } = useAuth();
   const signedIn = Boolean(session);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileMenuOpen]);
+
   const accountButton = signedIn ? (
     <div className="flex items-center gap-2">
       <Link
         to="/dashboard"
-        className="inline-flex items-center gap-2 rounded-full bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-900 hover:bg-gray-200"
+        className="inline-flex max-w-48 items-center gap-2 rounded-full bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-900 hover:bg-gray-200"
       >
-        <UserIcon className="h-4 w-4 text-green-600" />
-        {profile?.username ? `@${profile.username}` : 'Dashboard'}
+        <UserIcon className="h-4 w-4 shrink-0 text-green-600" />
+        <span className="truncate">{profile?.username ? `@${profile.username}` : 'Dashboard'}</span>
       </Link>
       <button
         onClick={() => signOut()}
@@ -45,24 +55,27 @@ export default function Header() {
   );
 
   return (
-    <header className="fixed w-full bg-white/95 backdrop-blur-sm shadow-sm z-50">
-      <nav className="mx-auto flex max-w-7xl items-center justify-between p-6 lg:px-8" aria-label="Global">
-        <div className="flex lg:flex-1">
+    <header className="fixed w-full bg-white/95 shadow-sm z-50">
+      <nav className="mx-auto flex max-w-7xl items-center justify-between p-6 backdrop-blur-sm lg:px-8" aria-label="Global">
+        <div className="flex xl:flex-1">
           <Link to="/" className="-m-1.5 p-1.5 flex items-center gap-2">
             <Plug className="h-8 w-8 text-green-600" />
             <span className="text-xl font-semibold text-gray-900">Plug & Power</span>
           </Link>
         </div>
-        <div className="flex lg:hidden">
+        <div className="flex xl:hidden">
           <button
             type="button"
             className="-m-2.5 inline-flex items-center justify-center rounded-md p-2.5 text-gray-700"
             onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-navigation"
           >
             <Menu className="h-6 w-6" aria-hidden="true" />
           </button>
         </div>
-        <div className="hidden lg:flex lg:gap-x-8">
+        <div className="hidden xl:flex xl:gap-x-5">
           {navigation.map((item) => (
             <Link
               key={item.name}
@@ -73,14 +86,13 @@ export default function Header() {
             </Link>
           ))}
         </div>
-        <div className="hidden lg:flex lg:flex-1 lg:justify-end">{accountButton}</div>
+        <div className="hidden xl:flex xl:flex-1 xl:justify-end">{accountButton}</div>
       </nav>
-      {/* Mobile menu */}
-      <div className={`lg:hidden ${mobileMenuOpen ? 'fixed inset-0 z-50' : 'hidden'}`}>
-        <div className="fixed inset-0 bg-black/20 backdrop-blur-sm" aria-hidden="true" />
+      <div id="mobile-navigation" className={`xl:hidden ${mobileMenuOpen ? 'fixed inset-0 z-50' : 'hidden'}`}>
+        <div className="fixed inset-0 bg-black/20 backdrop-blur-sm" aria-hidden="true" onClick={() => setMobileMenuOpen(false)} />
         <div className="fixed inset-y-0 right-0 z-50 w-full overflow-y-auto bg-white px-6 py-6 sm:max-w-sm">
           <div className="flex items-center justify-between">
-            <Link to="/" className="-m-1.5 p-1.5 flex items-center gap-2">
+            <Link to="/" onClick={() => setMobileMenuOpen(false)} className="-m-1.5 p-1.5 flex items-center gap-2">
               <Plug className="h-8 w-8 text-green-600" />
               <span className="text-xl font-semibold text-gray-900">Plug & Power</span>
             </Link>
@@ -88,6 +100,7 @@ export default function Header() {
               type="button"
               className="-m-2.5 rounded-md p-2.5 text-gray-700"
               onClick={() => setMobileMenuOpen(false)}
+              aria-label="Close navigation menu"
             >
               <X className="h-6 w-6" />
             </button>

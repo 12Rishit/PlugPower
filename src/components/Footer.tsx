@@ -1,5 +1,6 @@
 import React from 'react';
 import { Plug, Facebook, Twitter, Instagram, Mail, Phone } from 'lucide-react';
+import { examplePhone } from '../data/contact';
 
 const navigation = {
   main: [
@@ -38,15 +39,15 @@ export default function Footer() {
             </a>
           ))}
         </div>
-        <div className="flex justify-center space-x-8 text-gray-400">
+        <div className="flex flex-col items-center justify-center gap-4 text-gray-400 sm:flex-row sm:gap-8">
           <a href="mailto:contact@plugandpower.com" className="flex items-center gap-2 hover:text-gray-300">
-            <Mail className="h-5 w-5" />
-            contact@plugandpower.com
+            <Mail className="h-5 w-5 shrink-0" />
+            <span className="break-all">contact@plugandpower.com</span>
           </a>
-          <a href="tel:+1234567890" className="flex items-center gap-2 hover:text-gray-300">
-            <Phone className="h-5 w-5" />
-            (123) 456-7890
-          </a>
+          <span className="flex items-center gap-2 whitespace-nowrap">
+            <Phone className="h-5 w-5 shrink-0" />
+            {examplePhone} (example)
+          </span>
         </div>
         <p className="mt-10 text-center text-xs leading-5 text-gray-400">
           &copy; {new Date().getFullYear()} Plug & Power. All rights reserved.
