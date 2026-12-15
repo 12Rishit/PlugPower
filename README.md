@@ -4,8 +4,8 @@
 
 ### A smarter starting point for your electric journey
 
-Find charging stations, estimate your range, plan a trip and follow EV news
-in one India-focused app.
+Find charging stations, estimate your range and plan a trip in one
+India-focused app.
 
 [![Live app](https://img.shields.io/badge/Explore_the_app-plugpower.vercel.app-16a34a?style=for-the-badge)](https://plugpower.vercel.app/)
 [![React](https://img.shields.io/badge/React-18-087ea4?style=flat-square&logo=react)](https://react.dev/)
@@ -28,13 +28,15 @@ in one India-focused app.
 | Feature | What you can do |
 | --- | --- |
 | [Charging stations](https://plugpower.vercel.app/stations) | Browse nearby stations from Open Charge Map. |
-| [Trip planner](https://plugpower.vercel.app/trip-planner) | Search for places or select points on a map, estimate a route, and discover possible charging stops. |
+| [Trip planner](https://plugpower.vercel.app/trip-planner) | Search for places or select points on a map, estimate a route, and discover possible multi-stop charging itineraries. |
 | [Range & cost calculator](https://plugpower.vercel.app/calculator) | Estimate range and charging cost using vehicle, traffic, weather and tariff inputs. |
 | [Your dashboard](https://plugpower.vercel.app/dashboard) | Sign in to record charging sessions and self-reported benefits, and see monthly summaries. |
-| EV updates | Read recent Google News headlines from [around the world](https://plugpower.vercel.app/updates/world) or [India](https://plugpower.vercel.app/updates/india). |
 
 > **Before you travel:** routes, range, costs and charging times are estimates.
 > Check the station's compatibility, access and operating status independently.
+> Public charging prices can be entered in the calculator and trip planner;
+> the default ₹18/kWh is only an example, not a live or location-specific
+> price. Estimates exclude fees and charging losses.
 
 ## System design
 
@@ -58,19 +60,16 @@ flowchart TB
         DB[(Postgres database<br/>and row-level security)]
         Stations[stations function]
         Routing[routing function]
-        News[news function]
     end
 
     Pages -->|Sign in| Auth
     Pages -->|User records and saved trips| DB
     Pages -->|Find stations| Stations
     Pages -->|Places and routes| Routing
-    Pages -->|Headlines| News
     Routing -->|Shared request budget| DB
 
     Stations --> OCM[Open Charge Map]
     Routing --> ORS[OpenRouteService]
-    News --> Google[Google News RSS]
     Map --> OSM[OpenStreetMap tiles]
 ```
 
@@ -81,7 +80,7 @@ flowchart TB
 | Frontend | React, TypeScript, React Router | Interactive pages and client-side navigation. |
 | UI & maps | Tailwind CSS, Lucide React, Leaflet | Styling, icons and map-based location selection. |
 | Backend | Supabase Auth, Postgres, Row Level Security, Edge Functions | Authentication, private user data and provider integrations. |
-| External services | Open Charge Map, OpenRouteService, OpenStreetMap, Google News RSS | Station listings, routing, map tiles and news headlines. |
+| External services | Open Charge Map, OpenRouteService, OpenStreetMap | Station listings, routing and map tiles. |
 | Build & hosting | Vite, Node.js, npm, Vercel | Local development, production builds and frontend hosting. |
 
 <details>
@@ -97,8 +96,6 @@ flowchart TB
 /trip-planner     Trip planning and saved trips
 /dashboard        Personal dashboard
 /login            Sign in and sign up
-/updates/world    Worldwide EV news
-/updates/india    India EV news
 /contact          Contact page
 ```
 
@@ -112,7 +109,7 @@ src/
   pages/          Website pages
 public/           Static assets and notification service worker
 supabase/
-  functions/      stations, routing and news Edge Functions
+  functions/      stations and routing Edge Functions, plus the unused news function
   migrations/     Database schema, policies and routing budget
 tests/            Focused Node.js tests
 ```
@@ -229,7 +226,6 @@ Vite does **not** start a local database or local Edge Functions.
    ```sh
    npx supabase functions deploy stations --no-verify-jwt --use-api
    npx supabase functions deploy routing --no-verify-jwt --use-api
-   npx supabase functions deploy news --no-verify-jwt --use-api
    ```
 
    These endpoints are public; `--no-verify-jwt` disables gateway JWT
@@ -251,11 +247,10 @@ Vite does **not** start a local database or local Edge Functions.
 | Service | Purpose |
 | --- | --- |
 | Supabase Auth & database | Accounts, profiles, charging sessions, benefit records, saved trips and favourites. |
-| Supabase Edge Functions | Server-side access to station, routing and news providers. |
+| Supabase Edge Functions | Server-side access to station and routing providers. |
 | Open Charge Map | Station directory; an API key is required. |
 | OpenRouteService | Place search and driving estimates; an API key is required. |
 | OpenStreetMap | Map tiles for choosing trip endpoints. Follow its tile usage policy or use an appropriate provider for production traffic. |
-| Google News RSS | English-language headlines and links, without an API key. |
 
 The planner sends entered places and coordinates to OpenRouteService and
 queries Open Charge Map near the route. Browser location is requested only
@@ -287,24 +282,25 @@ connect to a live Supabase project.
 - **Station availability:** listings are not connected to a live operator
   feed. Connector availability and power status are unknown; sample stations
   are not live data. The station page searches around the selected city or
-  the coordinates returned by the browser. On phones, location sharing
-  requires HTTPS and permission in both the browser and device settings.
+  the coordinates returned by the browser. When location is selected, those
+  coordinates are also sent to OpenRouteService to look up a place name. On
+  phones, location sharing requires HTTPS and permission in both the browser
+  and device settings.
 - **Trip planning:** mapped addresses and roads can be incomplete. Results
-  suggest possible first stops, not a complete multi-stop itinerary. Up to
-  100 matching nearby stations are checked using estimated driving distance
-  from the start; road routes and snapped coordinates may not represent
-  actual station access. Connector and vehicle data can be inaccurate.
+  suggest possible itineraries using separate estimated road distances for
+  each leg, a user-selected charging target and a 10% reserve. An itinerary
+  is not guaranteed: routes between stops can depart from the original route,
+  and snapped coordinates may not represent actual station access. Search is
+  bounded to 100 itinerary candidates, 12 expanded stops and eight stops per
+  itinerary; routes needing more than 42 station-search points must be split.
+  Up to 100 matching stations are checked as potential first stops.
+  Connector and vehicle data can be inaccurate.
 - **Notifications:** require permission and service-worker support. They are
   triggered when a trip is planned while the page is open; they do not
   monitor the vehicle's battery.
 - **Tracking:** sessions and FAME II benefits are manually entered. Benefit
   amounts and statuses do not establish eligibility or payment. Monthly
   reports use the recorded sessions.
-- **News:** headlines are fetched on page load or region change, not
-  continuously. Each page shows up to 30 English-language results from the
-  past 14 days; responses may be cached for up to 15 minutes. Google can
-  change or block its feed, in which case the page shows an error and a
-  Google News link.
 - **Contact and footer:** the contact form does not send messages. The phone
   number and Bengaluru address are examples, not working contact details;
   replace them in `src/data/contact.ts`. Privacy and terms pages and social

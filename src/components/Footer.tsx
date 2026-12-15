@@ -46,7 +46,7 @@ export default function Footer() {
           </a>
           <span className="flex items-center gap-2 whitespace-nowrap">
             <Phone className="h-5 w-5 shrink-0" />
-            {examplePhone} (example)
+            {examplePhone}
           </span>
         </div>
         <p className="mt-10 text-center text-xs leading-5 text-gray-400">

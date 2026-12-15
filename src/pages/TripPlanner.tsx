@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom';
 import PlaceMapPicker from '../components/PlaceMapPicker';
 import { useAuth, supabase } from '../context/AuthContext';
 import { vehicleById, vehicleLabel, vehicles } from '../data/vehicles';
-import { matrixDistances, projectStations, routeSamples, tripDirectionsUrl, type Candidate, type Coordinate, type RouteStation } from '../data/tripPlanner';
+import { matrixDistances, planChargingStops, projectStations, routeSamples, tripDirectionsUrl, type Candidate, type Coordinate, type RouteStation, type StopPlan } from '../data/tripPlanner';
 
 type Place = { label: string; coordinates: Coordinate };
 type Trip = { id: string; origin: Place; destination: Place; vehicle_id: string; battery_pct: number };
 type Favorite = { station_id: number; name: string; address: string; latitude: number; longitude: number };
-type Results = { distance: number; duration: number; candidates: Candidate[]; range: number; reserve: number; cost: number; origin: Coordinate; destination: Coordinate; omitted: number; unavailable: number };
+type Results = { distance: number; duration: number; candidates: Candidate[]; range: number; reserve: number; cost: number; origin: Coordinate; destination: Coordinate; omitted: number; unavailable: number; plan: StopPlan | null; planOmitted: number; chargeTarget: number; fullRange: number; startingBattery: number };
 
 const field = 'mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 focus:border-green-600 focus:outline-none focus:ring-1 focus:ring-green-600';
 const button = 'rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500 disabled:opacity-50';
@@ -96,6 +96,7 @@ export default function TripPlanner() {
   const destinationSuggestions = usePlaceSuggestions(destinationText, destination);
   const [vehicleId, setVehicleId] = useState('');
   const [battery, setBattery] = useState(80);
+  const [chargeTarget, setChargeTarget] = useState(80);
   const [tariff, setTariff] = useState('18');
   const [results, setResults] = useState<Results | null>(null);
   const [saved, setSaved] = useState<Trip[]>([]);
@@ -137,8 +138,8 @@ export default function TripPlanner() {
     if (mapPicker) { setError('Confirm or cancel the map selection before planning your trip.'); return; }
     const vehicle = vehicleById(vehicleId);
     const price = Number(tariff);
-    if (!origin || !destination || !vehicle || !tariff.trim() || !Number.isFinite(price) || price < 0 || !Number.isInteger(battery) || battery < 1 || battery > 100) {
-      setError('Select both places and a vehicle, and enter a valid battery level and tariff.'); return;
+    if (!origin || !destination || !vehicle || !tariff.trim() || !Number.isFinite(price) || price < 0 || !Number.isInteger(battery) || battery < 1 || battery > 100 || !Number.isInteger(chargeTarget) || chargeTarget < 11 || chargeTarget > 100) {
+      setError('Select both places and a vehicle, and enter a valid battery level, charge target (11–100%) and tariff.'); return;
     }
     setBusy(true); setError(null); setMessage(null); setResults(null);
     try {
@@ -155,9 +156,11 @@ export default function TripPlanner() {
           for (const station of data.stations as RouteStation[]) if (station.id) stations.set(station.id, station);
         }
       }
-      const range = vehicle.rangeKm * 0.75 * battery / 100;
-      const reserve = vehicle.rangeKm * 0.075;
-      const projected = projectStations(route.points, [...stations.values()], vehicle)
+      const fullRange = vehicle.rangeKm * 0.75;
+      const range = fullRange * battery / 100;
+      const reserve = fullRange * 0.1;
+      const allProjected = projectStations(route.points, [...stations.values()], vehicle);
+      const projected = allProjected
         .filter((candidate) => candidate.progressKm + candidate.distanceFromRouteKm <= Math.max(0, range - reserve))
         .sort((a, b) => b.progressKm - a.progressKm);
       const selected = projected.slice(0, 100);
@@ -174,9 +177,20 @@ export default function TripPlanner() {
           else if (drivingDistanceKm <= Math.max(0, range - reserve)) candidates.push({ ...batch[index], drivingDistanceKm });
         });
       }
+      const planCandidates = allProjected.length <= 100 ? allProjected : Array.from({ length: 100 }, (_, i) =>
+        allProjected[Math.round(i * (allProjected.length - 1) / 99)]);
+      let plan: StopPlan | null = null;
+      if (route.distance > range - reserve) {
+        plan = await planChargingStops(candidates, planCandidates, destination.coordinates, fullRange * chargeTarget / 100, reserve,
+          async (from, targets) => matrixDistances(await request('routing?action=matrix', undefined, {
+            origin: from,
+            destinations: targets.map(({ station }) => [station.lng, station.lat]),
+          }), from, targets));
+      }
       const cost = route.distance / (vehicle.rangeKm * 0.75) * vehicle.batteryKwh * price;
       setResults({ distance: route.distance, duration: route.duration, candidates, range, reserve, cost,
-        origin: origin.coordinates, destination: destination.coordinates, omitted: projected.length - selected.length, unavailable });
+        origin: origin.coordinates, destination: destination.coordinates, omitted: projected.length - selected.length, unavailable,
+        plan, planOmitted: allProjected.length - planCandidates.length, chargeTarget, fullRange, startingBattery: battery });
       if (notificationRegistration && range - route.distance < reserve && Notification.permission === 'granted') {
         try {
           await notificationRegistration.showNotification('Plug & Power: low estimated range', { body: 'Your trip may need charging. Review the route and reserve before travelling.' });
@@ -314,7 +328,8 @@ export default function TripPlanner() {
         </select></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div><label htmlFor="trip-battery" className="font-medium">Starting battery (%)</label><input id="trip-battery" type="number" min="1" max="100" step="1" className={field} disabled={busy} value={battery} onChange={(e) => { setBattery(Number(e.target.value)); setResults(null); }} /></div>
-          <div><label htmlFor="trip-tariff" className="font-medium">Estimated electricity price (₹/kWh)</label><input id="trip-tariff" type="number" min="0" step="any" className={field} disabled={busy} value={tariff} onChange={(e) => { setTariff(e.target.value); setResults(null); }} /></div>
+          <div><label htmlFor="trip-tariff" className="font-medium">Estimated public charging price (₹/kWh)</label><input id="trip-tariff" type="number" min="0" step="any" className={field} disabled={busy} value={tariff} onChange={(e) => { setTariff(e.target.value); setResults(null); }} /><p className="mt-1 text-xs text-gray-500">₹18/kWh is an example, not a live price. Enter a known price; fees and charging losses are excluded.</p></div>
+          <div><label htmlFor="trip-charge-target" className="font-medium">Charge target at each stop (%)</label><input id="trip-charge-target" type="number" min="11" max="100" step="1" className={field} disabled={busy} value={chargeTarget} onChange={(e) => { setChargeTarget(Number(e.target.value)); setResults(null); }} /><p className="mt-1 text-xs text-gray-500">The estimate keeps a 10% battery reserve.</p></div>
         </div>
         <div className="flex flex-wrap gap-3"><button className={button} disabled={busy || !!mapPicker}>{busy ? 'Working…' : 'Plan trip'}</button>
           <button type="button" className="rounded-full bg-gray-100 px-4 py-2 text-sm font-semibold" onClick={() => void enableNotifications()} disabled={!!notificationRegistration}> {notificationRegistration ? 'Notifications enabled' : 'Enable low-range notifications'}</button>
@@ -326,7 +341,38 @@ export default function TripPlanner() {
         <p>{results.distance.toFixed(1)} km · {(results.duration / 60).toFixed(1)} hours driving · ₹{results.cost.toFixed(0)} estimated energy cost</p>
         <p>Estimated starting range: {results.range.toFixed(0)} km. {results.distance > results.range - results.reserve ? 'Charging may be needed.' : 'The estimate suggests enough range, but keep a reserve.'}</p>
         <p className="text-sm text-gray-600">Cost assumes the entered price for all route energy, including energy already in the battery. Range uses 75% of the listed vehicle range. Route data © OpenStreetMap contributors via openrouteservice.org.</p>
-        {session ? <button type="button" className={button} disabled={busy} onClick={() => void saveTrip()}>Save trip</button> : <p><Link className="text-green-700 underline" to="/login">Sign in</Link> to save trips and favourite stations.</p>}
+        {session ? <div><button type="button" className={button} disabled={busy} onClick={() => void saveTrip()}>Save trip</button><p className="mt-1 text-xs text-gray-500">Saved trips include places, vehicle and starting battery; the charge target is not saved.</p></div> : <p><Link className="text-green-700 underline" to="/login">Sign in</Link> to save trips and favourite stations.</p>}
+        <h3 className="text-lg font-semibold">Suggested charging itinerary</h3>
+        <p className="text-sm text-gray-600">Each leg is checked separately using estimated road distance, assuming a {results.chargeTarget}% charge at each stop and a 10% reserve. Roads between stops can differ from the original route. Detours, charging time, availability and actual range can vary; confirm all stops before travelling.</p>
+        {!results.plan && <p>No charging stop is suggested by the range estimate. Keep a reserve and check conditions before travelling.</p>}
+        {results.plan?.status === 'complete' && <ol className="space-y-3">
+          {results.plan.stops.map(({ candidate, legKm }, index) => {
+            const station = candidate.station;
+            const previous = index === 0 ? results.origin : [
+              results.plan!.stops[index - 1].candidate.station.lng!,
+              results.plan!.stops[index - 1].candidate.station.lat!,
+            ] as Coordinate;
+            const arrival = Math.max(0, (index === 0 ? results.startingBattery : results.chargeTarget) - legKm / results.fullRange * 100);
+            const params = new URLSearchParams({ api: '1', origin: `${previous[1]},${previous[0]}`, destination: `${station.lat},${station.lng}`, travelmode: 'driving' });
+            return <li key={station.id} className="rounded-lg border border-gray-200 p-4">
+              <p className="font-semibold">Stop {index + 1}: {station.name}</p>
+              <p className="text-sm text-gray-600">{station.address}</p>
+              <p className="mt-2 text-sm">Approximately {legKm.toFixed(1)} km by road from the previous point · estimated arrival {arrival.toFixed(0)}% · {arrival >= results.chargeTarget ? `onward range assumes ${results.chargeTarget}%` : `charge to ${results.chargeTarget}%`}.</p>
+              <p className="text-sm">Listed power: {candidate.powerKw ? `${candidate.powerKw} kW` : 'unknown'} · live availability unknown.</p>
+              <a className="mt-2 inline-block text-green-700 underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?${params}`}>Directions for this leg</a>
+            </li>;
+          })}
+          <li className="rounded-lg bg-gray-50 p-4">
+            Destination: approximately {results.plan.finalLegKm?.toFixed(1)} km by road from the last stop.
+            {(() => {
+              const station = results.plan!.stops[results.plan!.stops.length - 1].candidate.station;
+              const params = new URLSearchParams({ api: '1', origin: `${station.lat},${station.lng}`, destination: `${results.destination[1]},${results.destination[0]}`, travelmode: 'driving' });
+              return <a className="ml-2 text-green-700 underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?${params}`}>Directions to destination</a>;
+            })()}
+          </li>
+        </ol>}
+        {results.plan && results.plan.status !== 'complete' && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">A complete charging itinerary could not be verified{results.plan.status === 'limited' ? ' within the search limit' : ''}. This does not prove a route is impossible. Check charging options independently or split the trip.</p>}
+        {results.planOmitted > 0 && <p className="text-sm text-amber-800">{results.planOmitted} matching stations were not checked for the itinerary because of the search limit.</p>}
         <h3 className="text-lg font-semibold">Potential first charging stops</h3>
         <p className="text-sm text-gray-600">Stations with a listed matching connector are searched within 10 km of the route. Up to 100 are checked by estimated driving distance from the starting place; the road route to a stop may differ from the original route. Actual range and road access can differ. Data may be incomplete; verify compatibility. Longer trips may need additional stops.</p>
         {results.omitted > 0 && <p className="text-sm text-amber-800">{results.omitted} additional stations were not checked because of the search limit.</p>}

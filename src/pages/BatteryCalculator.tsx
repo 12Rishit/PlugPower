@@ -15,8 +15,7 @@ const weatherFactors: Record<Weather, { factor: number; label: string }> = {
 const trafficFactors: Record<Traffic, number> = { light: 1, moderate: 0.92, heavy: 0.85 };
 const AC_FACTOR = 0.95;
 
-const HOME_TARIFF_INR = 8; // ₹/kWh, average domestic tariff
-const PUBLIC_TARIFF_INR = 18; // ₹/kWh, typical public DC fast charging
+const DEFAULT_PUBLIC_PRICE_INR = '18';
 
 const inputClass =
   'mt-2 block w-full rounded-lg border-0 py-3 pl-3 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-green-600';
@@ -29,8 +28,8 @@ type Result = {
   acOn: boolean;
   tripKm: number | null;
   rangeKm: number;
-  fullChargeCostHome: number;
   fullChargeCostPublic: number;
+  publicPrice: number;
   chargeTimeDcMin: number | null;
 };
 
@@ -41,7 +40,12 @@ export default function BatteryCalculator() {
   const [traffic, setTraffic] = useState<Traffic>('moderate');
   const [acOn, setAcOn] = useState(true);
   const [tripDistance, setTripDistance] = useState('');
+  const [publicPrice, setPublicPrice] = useState(DEFAULT_PUBLIC_PRICE_INR);
   const [result, setResult] = useState<Result | null>(null);
+  const price = Number(publicPrice);
+  const selectedVehicle = vehicleById(vehicleId);
+  const validPrice = publicPrice.trim() !== '' && Number.isFinite(price) && price >= 0 &&
+    (!selectedVehicle || Number.isFinite(price * selectedVehicle.batteryKwh));
 
   const grouped = useMemo(() => {
     const g: Record<Vehicle['type'], Vehicle[]> = { car: [], scooter: [], bike: [], rickshaw: [] };
@@ -60,21 +64,20 @@ export default function BatteryCalculator() {
   };
 
   const calculate = () => {
-    const vehicle = vehicleById(vehicleId);
-    if (!vehicle) return;
+    const vehicle = selectedVehicle;
+    if (!vehicle || !validPrice) return;
 
     const wf = weatherFactors[weather].factor;
     const rangeKm = vehicle.rangeKm * (batteryPct / 100) * wf * trafficFactors[traffic] *
       (acOn && vehicle.type === 'car' ? AC_FACTOR : 1);
 
-    const fullChargeCostHome = Math.round(vehicle.batteryKwh * HOME_TARIFF_INR);
-    const fullChargeCostPublic = Math.round(vehicle.batteryKwh * PUBLIC_TARIFF_INR);
+    const fullChargeCostPublic = Math.round(vehicle.batteryKwh * price);
     const chargeTimeDcMin =
       vehicle.chargeKwDc > 0
         ? Math.round(((vehicle.batteryKwh * 0.8) / vehicle.chargeKwDc) * 60) // 0–80% on DC
         : null;
 
-    setResult({ vehicle, batteryPct, weather, traffic, acOn, tripKm: tripDistance === '' ? null : Number(tripDistance), rangeKm, fullChargeCostHome, fullChargeCostPublic, chargeTimeDcMin });
+    setResult({ vehicle, batteryPct, weather, traffic, acOn, tripKm: tripDistance === '' ? null : Number(tripDistance), rangeKm, fullChargeCostPublic, publicPrice: price, chargeTimeDcMin });
   };
 
   return (
@@ -86,8 +89,8 @@ export default function BatteryCalculator() {
           </h2>
           <p className="mt-4 text-lg leading-8 text-gray-600">
             Built on India's EV line-up — cars, scooters, bikes and auto
-            rickshaws — with real battery sizes, Indian tariffs, and city
-            traffic and weather conditions. Works for global models too.
+            rickshaws — with battery sizes, an editable public charging price,
+            and selected traffic and weather conditions. Works for global models too.
           </p>
         </div>
 
@@ -179,6 +182,15 @@ export default function BatteryCalculator() {
                 <input id="trip-distance" type="number" min="0" step="any" value={tripDistance} onChange={(e) => setTripDistance(e.target.value)} className={inputClass} />
               </div>
 
+              <div>
+                <label htmlFor="public-price" className="block text-sm font-medium text-gray-900">Public charging price (₹/kWh)</label>
+                <input id="public-price" type="number" min="0" step="any" value={publicPrice}
+                  onChange={(e) => setPublicPrice(e.target.value)} aria-invalid={!validPrice} aria-describedby="public-price-help"
+                  className={inputClass} />
+                <p id="public-price-help" className="mt-2 text-xs text-gray-500">₹18/kWh is an example estimate, not a live or location-specific price. Enter the station's price if known. Fees and charging losses are not included.</p>
+                {!validPrice && <p role="alert" className="mt-1 text-sm text-red-700">Enter a valid non-negative price.</p>}
+              </div>
+
               {vehicleById(vehicleId)?.type === 'car' && (
                 <label className="flex items-center gap-3 text-sm text-gray-900">
                   <input
@@ -193,7 +205,7 @@ export default function BatteryCalculator() {
 
               <button
                 onClick={calculate}
-                disabled={!vehicleId || (tripDistance !== '' && (!Number.isFinite(Number(tripDistance)) || Number(tripDistance) < 0))}
+                disabled={!vehicleId || !validPrice || (tripDistance !== '' && (!Number.isFinite(Number(tripDistance)) || Number(tripDistance) < 0))}
                 className="w-full rounded-full bg-green-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Calculate range
@@ -223,17 +235,10 @@ export default function BatteryCalculator() {
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="rounded-lg border border-gray-100 p-4">
                     <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
-                      <IndianRupee className="h-3.5 w-3.5" /> Full charge at home
-                    </p>
-                    <p className="mt-1 text-xl font-semibold text-gray-900">₹{result.fullChargeCostHome}</p>
-                    <p className="text-xs text-gray-400">≈ ₹{HOME_TARIFF_INR}/kWh domestic tariff</p>
-                  </div>
-                  <div className="rounded-lg border border-gray-100 p-4">
-                    <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
-                      <Zap className="h-3.5 w-3.5" /> Full charge at fast charger
+                      <IndianRupee className="h-3.5 w-3.5" /> Estimated public charging cost
                     </p>
                     <p className="mt-1 text-xl font-semibold text-gray-900">₹{result.fullChargeCostPublic}</p>
-                    <p className="text-xs text-gray-400">≈ ₹{PUBLIC_TARIFF_INR}/kWh public DC charging</p>
+                    <p className="text-xs text-gray-400">0–100% at ₹{result.publicPrice}/kWh; excludes fees and losses.</p>
                   </div>
                   <div className="rounded-lg border border-gray-100 p-4">
                     <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">

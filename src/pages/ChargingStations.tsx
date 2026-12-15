@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { placeName } from '../data/reverseGeocode';
 import {
   Search,
   MapPin,
@@ -94,6 +95,7 @@ export default function ChargingStations() {
   const [coords, setCoords] = useState<City>(cities[0]);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const [locationName, setLocationName] = useState<string | null>(null);
   const [stations, setStations] = useState<Station[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -157,6 +159,7 @@ export default function ChargingStations() {
       locationRequestId.current += 1;
       setLocating(false);
       setLocationError(null);
+      setLocationName(null);
       setCoords(city);
     }
   };
@@ -173,12 +176,27 @@ export default function ChargingStations() {
     }
     const id = ++locationRequestId.current;
     setLocating(true);
+    setLocationName(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         if (id !== locationRequestId.current) return;
         const { latitude, longitude } = pos.coords;
         setCoords({ name: 'My location', lat: latitude, lng: longitude });
         setLocating(false);
+        const url = new URL(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/routing`);
+        url.search = new URLSearchParams({ action: 'reverse', lat: String(latitude), lng: String(longitude) }).toString();
+        fetch(url, { headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` } })
+          .then(async (response) => {
+            if (!response.ok) throw new Error(`Place lookup failed (${response.status})`);
+            const name = placeName(await response.json());
+            if (!name) throw new Error('No place name returned');
+            if (id === locationRequestId.current) setLocationName(name);
+          })
+          .catch((error: unknown) => {
+            if (id !== locationRequestId.current) return;
+            console.error('Reverse geocoding failed', error);
+            setLocationError('Your location was found, but its place name is unavailable. Showing stations near your location.');
+          });
       },
       (error) => {
         if (id !== locationRequestId.current) return;
@@ -245,7 +263,7 @@ export default function ChargingStations() {
                 className="min-w-0 max-w-full rounded-full border-0 bg-gray-100 py-3 pl-4 pr-10 text-sm font-medium text-gray-700 focus:ring-2 focus:ring-inset focus:ring-green-600"
               >
                 {coords.name === 'My location' && (
-                  <option value="My location">My location ({coords.lat.toFixed(4)}, {coords.lng.toFixed(4)})</option>
+                  <option value="My location">My location{locationName ? ` (${locationName})` : ''}</option>
                 )}
                 {cities.map((c) => (
                   <option key={c.name} value={c.name}>

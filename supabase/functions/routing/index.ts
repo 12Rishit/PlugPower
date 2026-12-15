@@ -83,6 +83,20 @@ Deno.serve(async (req: Request) => {
     url.searchParams.set("text", text);
     url.searchParams.set("size", "5");
     init = { headers: { Authorization: key } };
+  } else if (req.method === "GET" && action === "reverse") {
+    const latText = params.get("lat");
+    const lngText = params.get("lng");
+    const lat = latText === null || latText.trim() === "" ? NaN : Number(latText);
+    const lng = lngText === null || lngText.trim() === "" ? NaN : Number(lngText);
+    if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) {
+      return json({ error: "Invalid coordinates" }, 400);
+    }
+    url = new URL("https://api.heigit.org/pelias/v1/reverse");
+    url.searchParams.set("point.lat", String(lat));
+    url.searchParams.set("point.lon", String(lng));
+    url.searchParams.set("layers", "locality,localadmin,county,region");
+    url.searchParams.set("size", "1");
+    init = { headers: { Authorization: key } };
   } else if (req.method === "GET" && action === "route") {
     const values = ["startLng", "startLat", "endLng", "endLat"].map((name) => {
       const value = params.get(name);

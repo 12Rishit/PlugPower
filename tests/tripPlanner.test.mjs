@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { distanceKm, matrixDistances, projectStations, routeSamples, tripDirectionsUrl } from '../src/data/tripPlanner.ts';
+import { distanceKm, matrixDistances, planChargingStops, projectStations, routeSamples, tripDirectionsUrl } from '../src/data/tripPlanner.ts';
 
 const vehicle = { connector: 'CCS2', chargeKwAc: 7.2, chargeKwDc: 50 };
 const route = [[77, 12], [77.5, 12]];
@@ -57,4 +57,45 @@ test('only includes nearby stations with a matching connector', () => {
   assert.deepEqual(result.map((candidate) => candidate.station.id), [1]);
   assert.ok(result[0].progressKm > 20);
   assert.ok(result[0].distanceFromRouteKm < 0.1);
+});
+
+test('finds a multi-stop chain using road distances and the chosen charge target', async () => {
+  const candidates = projectStations([[77, 12], [80, 12]], [
+    station(1, 77.5, 'CCS (Type 2)'),
+    station(2, 78, 'CCS (Type 2)'),
+    station(3, 78.5, 'CCS (Type 2)'),
+  ], vehicle);
+  const first = [{ ...candidates[0], drivingDistanceKm: 70 }];
+  const calls = [];
+  const lookup = async (origin, targets) => {
+    calls.push(targets.length);
+    return targets.map(({ station: target }) =>
+      target.id === -1 ? (origin[0] === 78.5 ? 70 : 200) :
+      target.lng - origin[0] <= 0.5 ? 70 : 150);
+  };
+  const plan = await planChargingStops(first, candidates, [80, 12], 100, 10, lookup);
+  assert.equal(plan.status, 'complete');
+  assert.deepEqual(plan.stops.map(({ candidate }) => candidate.station.id), [1, 2, 3]);
+  assert.equal(plan.finalLegKm, 70);
+  assert.ok(calls.every((count) => count <= 25));
+  assert.equal((await planChargingStops(first, candidates, [80, 12], 75, 10, lookup)).status, 'incomplete');
+});
+
+test('does not claim a route if road distances are unavailable or invalid', async () => {
+  const candidates = projectStations([[77, 12], [78, 12]], [station(1, 77.5, 'CCS (Type 2)')], vehicle);
+  const first = [{ ...candidates[0], drivingDistanceKm: 50 }];
+  assert.equal((await planChargingStops(first, candidates, [78, 12], 100, 10, async () => [null])).status, 'incomplete');
+  await assert.rejects(planChargingStops(first, candidates, [78, 12], 100, 10, async () => []), /Unexpected road-distance/);
+  await assert.rejects(planChargingStops(first, candidates, [78, 12], 100, 10, async () => [-1]), /Unexpected road-distance/);
+});
+
+test('enforces the reserve exactly and reports bounded searches', async () => {
+  const candidates = projectStations([[77, 12], [80, 12]], [station(1, 77.5, 'CCS (Type 2)')], vehicle);
+  const first = [{ ...candidates[0], drivingDistanceKm: 50 }];
+  assert.equal((await planChargingStops(first, candidates, [80, 12], 100, 10, async () => [90])).status, 'complete');
+  assert.equal((await planChargingStops(first, candidates, [80, 12], 100, 10, async () => [90.01])).status, 'incomplete');
+  const many = Array.from({ length: 13 }, (_, i) => ({
+    ...first[0], station: { ...first[0].station, id: i + 1 },
+  }));
+  assert.equal((await planChargingStops(many, [], [80, 12], 100, 10, async () => [null])).status, 'limited');
 });

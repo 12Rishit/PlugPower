@@ -53,6 +53,27 @@ test('uses the current geocoding endpoint', async () => {
   }
 });
 
+test('validates reverse geocoding coordinates and forwards them to the provider', async () => {
+  const originalFetch = globalThis.fetch;
+  let upstream;
+  globalThis.fetch = async (url) => {
+    if (String(url).startsWith('https://database.test/')) return Response.json(true);
+    upstream = new URL(url);
+    return Response.json({ features: [{ properties: { locality: 'Mumbai' } }] });
+  };
+  try {
+    assert.equal((await handler(new Request('https://example.test/?action=reverse&lat=&lng=72'))).status, 400);
+    assert.equal((await handler(new Request('https://example.test/?action=reverse&lat=91&lng=72'))).status, 400);
+    assert.equal((await handler(new Request('https://example.test/?action=reverse&lat=19.1&lng=72.9'))).status, 200);
+    assert.equal(upstream.origin + upstream.pathname, 'https://api.heigit.org/pelias/v1/reverse');
+    assert.equal(upstream.searchParams.get('point.lat'), '19.1');
+    assert.equal(upstream.searchParams.get('point.lon'), '72.9');
+    assert.equal(upstream.searchParams.get('layers'), 'locality,localadmin,county,region');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('checks a shared budget before calling the provider and fails closed', async () => {
   const originalFetch = globalThis.fetch;
   let upstreamCalls = 0;

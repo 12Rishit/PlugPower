@@ -11,7 +11,7 @@ const contactMethods = [
   },
   {
     name: 'Phone',
-    description: 'Example number, not in service',
+    description: 'Number not in service',
     icon: Phone,
     contact: examplePhone,
   },

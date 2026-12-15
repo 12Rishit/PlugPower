@@ -9,7 +9,6 @@ const navigation = [
   { name: 'Charging Stations', href: '/stations' },
   { name: 'Battery Range Calculator', href: '/calculator' },
   { name: 'Trip Planner', href: '/trip-planner' },
-  { name: 'EV News', href: '/updates' },
   { name: 'Dashboard', href: '/dashboard' },
   { name: 'Contact Us', href: '/contact' },
 ];

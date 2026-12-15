@@ -69,6 +69,61 @@ function connectorKind(vehicleConnector: string, stationConnector: string): 'ac'
 
 export type ProjectedCandidate = Omit<Candidate, 'drivingDistanceKm'>;
 
+export type PlannedStop = { candidate: Candidate; legKm: number };
+export type StopPlan = {
+  stops: PlannedStop[];
+  finalLegKm: number | null;
+  status: 'complete' | 'incomplete' | 'limited';
+};
+
+export async function planChargingStops(
+  firstStops: Candidate[],
+  candidates: ProjectedCandidate[],
+  destination: Coordinate,
+  chargedRangeKm: number,
+  reserveKm: number,
+  distancesFrom: (origin: Coordinate, destinations: ProjectedCandidate[]) => Promise<(number | null)[]>,
+): Promise<StopPlan> {
+  const destinationCandidate: ProjectedCandidate = {
+    station: { id: -1, name: 'Destination', address: '', lng: destination[0], lat: destination[1], statusType: 'unknown' },
+    progressKm: Infinity, distanceFromRouteKm: 0, powerKw: null, vehiclePowerKw: null,
+  };
+  const queue = firstStops.map((candidate) => [{ candidate, legKm: candidate.drivingDistanceKm }]);
+  const visited = new Set(firstStops.map((candidate) => candidate.station.id));
+  let expanded = 0;
+  let limited = false;
+  while (queue.length && expanded < 12) {
+    const stops = queue.shift()!;
+    const current = stops[stops.length - 1].candidate;
+    if (current.station.lat === null || current.station.lng === null) throw new Error('Station coordinates are missing.');
+    const origin: Coordinate = [current.station.lng, current.station.lat];
+    expanded++;
+    const onward = candidates
+      .filter((candidate) => candidate.progressKm > current.progressKm + 0.1 && !visited.has(candidate.station.id))
+      .sort((a, b) => b.progressKm - a.progressKm);
+    if (stops.length >= 8 && onward.length) limited = true;
+    const destinations = [destinationCandidate, ...(stops.length < 8 ? onward : [])];
+    for (let i = 0; i < destinations.length; i += 25) {
+      const batch = destinations.slice(i, i + 25);
+      const distances = await distancesFrom(origin, batch);
+      if (distances.length !== batch.length) throw new Error('Unexpected road-distance response.');
+      for (let j = 0; j < batch.length; j++) {
+        const distance = distances[j];
+        if (distance === null) continue;
+        if (!Number.isFinite(distance) || distance < 0) throw new Error('Unexpected road-distance response.');
+        if (distance > Math.max(0, chargedRangeKm - reserveKm)) continue;
+        const candidate = batch[j];
+        if (candidate === destinationCandidate) return { stops, finalLegKm: distance, status: 'complete' };
+        if (!visited.has(candidate.station.id)) {
+          visited.add(candidate.station.id);
+          queue.push([...stops, { candidate: { ...candidate, drivingDistanceKm: distance }, legKm: distance }]);
+        }
+      }
+    }
+  }
+  return { stops: [], finalLegKm: null, status: limited || queue.length ? 'limited' : 'incomplete' };
+}
+
 export function matrixDistances(value: unknown, origin: Coordinate, candidates: ProjectedCandidate[]): (number | null)[] {
   if (!value || typeof value !== 'object' || !('distances' in value) || !Array.isArray(value.distances) ||
     !Array.isArray(value.distances[0]) || value.distances[0].length !== candidates.length ||
