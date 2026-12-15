@@ -286,7 +286,9 @@ connect to a live Supabase project.
 
 - **Station availability:** listings are not connected to a live operator
   feed. Connector availability and power status are unknown; sample stations
-  are not live data.
+  are not live data. The station page searches around the selected city or
+  the coordinates returned by the browser. On phones, location sharing
+  requires HTTPS and permission in both the browser and device settings.
 - **Trip planning:** mapped addresses and roads can be incomplete. Results
   suggest possible first stops, not a complete multi-stop itinerary. Up to
   100 matching nearby stations are checked using estimated driving distance

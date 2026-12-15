@@ -26,12 +26,28 @@ export type Station = {
 type City = { name: string; lat: number; lng: number };
 
 const cities: City[] = [
-  { name: 'Bangalore', lat: 12.9716, lng: 77.5946 },
-  { name: 'New Delhi', lat: 28.6139, lng: 77.209 },
-  { name: 'Mumbai', lat: 19.076, lng: 72.8777 },
+  { name: 'Bengaluru', lat: 12.9716, lng: 77.5946 },
+  { name: 'Ahmedabad', lat: 23.0225, lng: 72.5714 },
+  { name: 'Bhopal', lat: 23.2599, lng: 77.4126 },
+  { name: 'Bhubaneswar', lat: 20.2961, lng: 85.8245 },
+  { name: 'Chandigarh', lat: 30.7333, lng: 76.7794 },
   { name: 'Chennai', lat: 13.0827, lng: 80.2707 },
+  { name: 'Coimbatore', lat: 11.0168, lng: 76.9558 },
+  { name: 'Guwahati', lat: 26.1445, lng: 91.7362 },
   { name: 'Hyderabad', lat: 17.385, lng: 78.4867 },
+  { name: 'Indore', lat: 22.7196, lng: 75.8577 },
+  { name: 'Jaipur', lat: 26.9124, lng: 75.7873 },
+  { name: 'Kochi', lat: 9.9312, lng: 76.2673 },
+  { name: 'Kolkata', lat: 22.5726, lng: 88.3639 },
+  { name: 'Lucknow', lat: 26.8467, lng: 80.9462 },
+  { name: 'Mumbai', lat: 19.076, lng: 72.8777 },
+  { name: 'Nagpur', lat: 21.1458, lng: 79.0882 },
+  { name: 'New Delhi', lat: 28.6139, lng: 77.209 },
+  { name: 'Patna', lat: 25.5941, lng: 85.1376 },
   { name: 'Pune', lat: 18.5204, lng: 73.8567 },
+  { name: 'Surat', lat: 21.1702, lng: 72.8311 },
+  { name: 'Thiruvananthapuram', lat: 8.5241, lng: 76.9366 },
+  { name: 'Visakhapatnam', lat: 17.6868, lng: 83.2185 },
 ];
 
 const sampleStations: Station[] = [
@@ -75,9 +91,9 @@ function isSampleData(s: Station[]): boolean {
 }
 
 export default function ChargingStations() {
-  const [cityName, setCityName] = useState(cities[0].name);
   const [coords, setCoords] = useState<City>(cities[0]);
   const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [stations, setStations] = useState<Station[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +102,7 @@ export default function ChargingStations() {
   const [fastOnly, setFastOnly] = useState(false);
   const [activeType, setActiveType] = useState<string | null>(null);
   const requestId = useRef(0);
+  const locationRequestId = useRef(0);
 
   const fetchStations = async (lat: number, lng: number) => {
     const id = ++requestId.current;
@@ -132,32 +149,49 @@ export default function ChargingStations() {
     return () => { requestId.current += 1; };
   }, [coords]);
 
+  useEffect(() => () => { locationRequestId.current += 1; }, []);
+
   const selectCity = (name: string) => {
     const city = cities.find((c) => c.name === name);
     if (city) {
-      setCityName(city.name);
+      locationRequestId.current += 1;
+      setLocating(false);
+      setLocationError(null);
       setCoords(city);
     }
   };
 
   const useMyLocation = () => {
-    if (!navigator.geolocation) {
-      setError('Your browser does not support location sharing.');
+    setLocationError(null);
+    if (!window.isSecureContext) {
+      setLocationError('Location requires HTTPS on your phone. Open the secure website, or choose a city.');
       return;
     }
+    if (!navigator.geolocation) {
+      setLocationError('Your browser does not support location sharing. Please choose a city.');
+      return;
+    }
+    const id = ++locationRequestId.current;
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (id !== locationRequestId.current) return;
         const { latitude, longitude } = pos.coords;
-        setCityName('My location');
         setCoords({ name: 'My location', lat: latitude, lng: longitude });
         setLocating(false);
       },
-      () => {
+      (error) => {
+        if (id !== locationRequestId.current) return;
         setLocating(false);
-        setError('Could not get your location. Please pick a city instead.');
+        if (error.code === error.PERMISSION_DENIED) {
+          setLocationError('Location permission was denied. Allow location access in your browser and phone settings, or choose a city.');
+        } else if (error.code === error.TIMEOUT) {
+          setLocationError('Finding your location timed out. Check that location services are enabled and try again, or choose a city.');
+        } else {
+          setLocationError('Your location is unavailable. Check your phone location settings and try again, or choose a city.');
+        }
       },
-      { timeout: 10000 },
+      { timeout: 20000, maximumAge: 0 },
     );
   };
 
@@ -203,12 +237,16 @@ export default function ChargingStations() {
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
               <select
-                value={cityName}
+                aria-label="Location"
+                value={coords.name}
                 onChange={(e) => selectCity(e.target.value)}
-                className="rounded-full border-0 bg-gray-100 py-3 pl-4 pr-10 text-sm font-medium text-gray-700 focus:ring-2 focus:ring-inset focus:ring-green-600"
+                className="min-w-0 max-w-full rounded-full border-0 bg-gray-100 py-3 pl-4 pr-10 text-sm font-medium text-gray-700 focus:ring-2 focus:ring-inset focus:ring-green-600"
               >
+                {coords.name === 'My location' && (
+                  <option value="My location">My location ({coords.lat.toFixed(4)}, {coords.lng.toFixed(4)})</option>
+                )}
                 {cities.map((c) => (
                   <option key={c.name} value={c.name}>
                     {c.name}
@@ -229,6 +267,9 @@ export default function ChargingStations() {
               </button>
             </div>
           </div>
+          {locationError && (
+            <p role="alert" className="mt-3 text-sm text-red-700">{locationError}</p>
+          )}
           <div className="mt-4 flex flex-wrap gap-2">
             <button
               onClick={() => setFastOnly((v) => !v)}
