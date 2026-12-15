@@ -41,6 +41,12 @@ planning, the range calculator and the dashboard.
 > the default ₹18/kWh is only an example, not a live or location-specific
 > price. Estimates exclude fees and charging losses.
 
+The manually maintained vehicle catalogue includes cars, scooters and motorcycles
+but is incomplete and does not cover all Indian models or battery variants.
+Previously saved auto-rickshaws remain readable, but a supported vehicle must be
+selected for new trip plans. Charging specifications may be unknown or outdated;
+check the exact vehicle and connector with the manufacturer.
+
 ## System design
 
 The browser runs the React app served by Vercel. It talks directly to Supabase

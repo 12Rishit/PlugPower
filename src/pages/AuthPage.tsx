@@ -278,7 +278,7 @@ export default function AuthPage() {
                       className="block w-full rounded-lg border-0 py-2.5 pl-3 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-green-600"
                     >
                       <option value="">Choose your EV…</option>
-                      {(Object.keys(grouped) as Vehicle['type'][]).map((type) => (
+                      {(Object.keys(grouped) as Vehicle['type'][]).filter((type) => grouped[type].length > 0).map((type) => (
                         <optgroup key={type} label={typeLabels[type]}>
                           {grouped[type].map((v) => (
                             <option key={v.id} value={v.id}>

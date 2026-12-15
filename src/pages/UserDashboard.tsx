@@ -103,7 +103,7 @@ export default function UserDashboard() {
                 {!editingVehicle && (
                   <button
                     onClick={() => {
-                      setNewVehicleId(profile?.vehicle_id ?? '');
+                      setNewVehicleId(vehicles.some((v) => v.id === profile?.vehicle_id) ? profile?.vehicle_id ?? '' : '');
                       setEditingVehicle(true);
                     }}
                     className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-700 transition hover:bg-gray-200"
@@ -127,6 +127,7 @@ export default function UserDashboard() {
                       </option>
                     ))}
                   </select>
+                  {vehicle?.type === 'rickshaw' && !newVehicleId && <p className="text-sm text-gray-500">Choose a car or two-wheeler to replace your previously saved vehicle.</p>}
                   {vehicleError && <p className="text-sm text-red-600">{vehicleError}</p>}
                   <div className="flex gap-2">
                     <button
@@ -169,7 +170,7 @@ export default function UserDashboard() {
                       <PlugZap className="h-3 w-3" /> Fast charge
                     </p>
                     <p className="mt-1 text-sm font-semibold text-gray-900">
-                      {vehicle.chargeKwDc > 0 ? `${vehicle.chargeKwDc} kW DC` : `${vehicle.chargeKwAc} kW AC`}
+                      {vehicle.chargeKwDc !== null && vehicle.chargeKwDc > 0 ? `${vehicle.chargeKwDc} kW DC` : vehicle.chargeKwAc !== null && vehicle.chargeKwAc > 0 ? `${vehicle.chargeKwAc} kW AC` : 'Unknown'}
                     </p>
                   </div>
                 </div>

@@ -185,8 +185,8 @@ export function projectStations(route: Coordinate[], stations: RouteStation[], v
       const ranked = connections.map((connection) => {
         const vehiclePower = connection.kind === 'dc' ? vehicle.chargeKwDc : vehicle.chargeKwAc;
         const power = connection.powerKw;
-        return { power, vehiclePower: vehiclePower > 0 ? vehiclePower : null,
-          effective: power && vehiclePower > 0 ? Math.min(power, vehiclePower) : 0 };
+        return { power, vehiclePower: vehiclePower !== null && vehiclePower > 0 ? vehiclePower : null,
+          effective: power && vehiclePower !== null && vehiclePower > 0 ? Math.min(power, vehiclePower) : 0 };
       }).sort((a, b) => b.effective - a.effective);
       candidates.push({ station, progressKm: bestProgress, distanceFromRouteKm: bestDistance,
         powerKw: ranked[0].power, vehiclePowerKw: ranked[0].vehiclePower });

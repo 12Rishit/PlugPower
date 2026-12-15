@@ -73,7 +73,7 @@ export default function BatteryCalculator() {
 
     const fullChargeCostPublic = Math.round(vehicle.batteryKwh * price);
     const chargeTimeDcMin =
-      vehicle.chargeKwDc > 0
+      vehicle.chargeKwDc !== null && vehicle.chargeKwDc > 0
         ? Math.round(((vehicle.batteryKwh * 0.8) / vehicle.chargeKwDc) * 60) // 0–80% on DC
         : null;
 
@@ -89,10 +89,11 @@ export default function BatteryCalculator() {
             EV Range Calculator
           </h2>
           <p className="mt-4 text-lg leading-8 text-gray-600">
-            Built on India's EV line-up — cars, scooters, bikes and auto
-            rickshaws — with battery sizes, an editable public charging price,
+            Built on India's EV line-up — cars, scooters and bikes — with
+            battery sizes, an editable public charging price,
             and selected traffic and weather conditions. Works for global models too.
           </p>
+          <p className="mt-3 text-sm text-gray-600">The vehicle list is incomplete. Verify your exact variant and charging details before travelling.</p>
         </div>
 
         <div className="mt-10 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
@@ -107,7 +108,7 @@ export default function BatteryCalculator() {
                 </label>
                 <select id="vehicle" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} className={inputClass}>
                   <option value="">Choose a vehicle…</option>
-                  {(Object.keys(grouped) as Vehicle['type'][]).map((type) => (
+                  {(Object.keys(grouped) as Vehicle['type'][]).filter((type) => grouped[type].length > 0).map((type) => (
                     <optgroup key={type} label={typeLabels[type]}>
                       {grouped[type].map((v) => (
                         <option key={v.id} value={v.id}>
@@ -258,10 +259,10 @@ export default function BatteryCalculator() {
                       <Clock className="h-3.5 w-3.5" /> DC fast charge 0–80%
                     </p>
                     <p className="mt-1 text-xl font-semibold text-gray-900">
-                      {result.chargeTimeDcMin !== null ? `${result.chargeTimeDcMin} min` : 'AC only'}
+                      {result.chargeTimeDcMin !== null ? `${result.chargeTimeDcMin} min` : result.vehicle.chargeKwDc === 0 ? 'AC only' : 'Unknown'}
                     </p>
                     <p className="text-xs text-gray-400">
-                      {result.vehicle.chargeKwDc > 0 ? `${result.vehicle.chargeKwDc} kW peak` : 'No DC charging'}
+                      {result.vehicle.chargeKwDc === null ? 'DC charging details unavailable' : result.vehicle.chargeKwDc > 0 ? `${result.vehicle.chargeKwDc} kW peak` : 'No DC charging'}
                     </p>
                   </div>
                 </div>

@@ -108,7 +108,9 @@ export default function TripPlanner() {
   const [notificationRegistration, setNotificationRegistration] = useState<ServiceWorkerRegistration | null>(null);
 
   useEffect(() => {
-    if (profile?.vehicle_id) setVehicleId((current) => current || profile.vehicle_id || '');
+    if (profile?.vehicle_id && vehicles.some((vehicle) => vehicle.id === profile.vehicle_id)) {
+      setVehicleId((current) => current || profile.vehicle_id || '');
+    }
   }, [profile?.vehicle_id]);
 
   useEffect(() => {
@@ -137,7 +139,7 @@ export default function TripPlanner() {
   const calculate = async (event: FormEvent) => {
     event.preventDefault();
     if (mapPicker) { setError('Confirm or cancel the map selection before planning your trip.'); return; }
-    const vehicle = vehicleById(vehicleId);
+    const vehicle = vehicles.find((item) => item.id === vehicleId);
     const price = Number(tariff);
     if (!origin || !destination || !vehicle || !tariff.trim() || !Number.isFinite(price) || price < 0 || !Number.isInteger(battery) || battery < 1 || battery > 100 || !Number.isInteger(chargeTarget) || chargeTarget < 11 || chargeTarget > 100) {
       setError('Select both places and a vehicle, and enter a valid battery level, charge target (11–100%) and tariff.'); return;
@@ -332,7 +334,7 @@ export default function TripPlanner() {
         <p aria-hidden="true" className="flex items-center gap-3 text-lg font-bold text-slate-900"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-sm text-emerald-800">2</span> Your vehicle</p>
         <div><label htmlFor="trip-vehicle" className="font-medium">Vehicle</label><select id="trip-vehicle" className={field} disabled={busy} value={vehicleId} onChange={(e) => { setVehicleId(e.target.value); setResults(null); }}>
           <option value="">Choose your vehicle</option>{vehicles.map((v) => <option value={v.id} key={v.id}>{vehicleLabel(v)} ({v.connector})</option>)}
-        </select></div>
+        </select><p className="mt-1 text-xs text-gray-500">The vehicle list is incomplete. Verify the variant and connector with the manufacturer.</p>{profile?.vehicle_id && vehicleById(profile.vehicle_id)?.type === 'rickshaw' && !vehicleId && <p className="mt-1 text-xs text-gray-500">Your saved vehicle is no longer available for trip planning. Please choose a car or two-wheeler.</p>}</div>
           <div><label htmlFor="trip-battery" className="font-medium">Starting battery (%)</label><input id="trip-battery" type="number" min="1" max="100" step="1" className={field} disabled={busy} value={battery} onChange={(e) => { setBattery(Number(e.target.value)); setResults(null); }} /></div>
         </fieldset>
         <fieldset className="space-y-4 border-t border-slate-100 pt-6">
@@ -412,7 +414,7 @@ export default function TripPlanner() {
         <div className="rounded-xl bg-white p-5 shadow-sm"><h2 className="text-lg font-semibold">Saved trips</h2>
           {saved.length === 0 && <p className="mt-2 text-sm text-gray-500">No saved trips yet.</p>}
           {saved.map((trip) => <div key={trip.id} className="mt-3 border-t pt-3 text-sm"><p>{trip.origin.label} → {trip.destination.label}</p>
-            <button type="button" className="mr-4 mt-2 text-green-700 underline" onClick={() => { setOrigin(trip.origin); setOriginText(trip.origin.label); setDestination(trip.destination); setDestinationText(trip.destination.label); setVehicleId(trip.vehicle_id); setBattery(trip.battery_pct); setResults(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Load</button>
+            <button type="button" className="mr-4 mt-2 text-green-700 underline" onClick={() => { const available = vehicles.some((vehicle) => vehicle.id === trip.vehicle_id); setOrigin(trip.origin); setOriginText(trip.origin.label); setDestination(trip.destination); setDestinationText(trip.destination.label); setVehicleId(available ? trip.vehicle_id : ''); setBattery(trip.battery_pct); setResults(null); setError(null); setMessage(available ? null : 'The saved vehicle is no longer available. Choose a car or two-wheeler to plan this trip.'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Load</button>
             <button type="button" className="text-red-700 underline" onClick={() => void removeTrip(trip.id)}>Delete</button></div>)}</div>
         <div className="rounded-xl bg-white p-5 shadow-sm"><h2 className="text-lg font-semibold">Favourite stations</h2>
           {favorites.length === 0 && <p className="mt-2 text-sm text-gray-500">No favourite stations yet.</p>}

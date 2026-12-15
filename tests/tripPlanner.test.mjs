@@ -1,12 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { distanceKm, matrixDistances, planChargingStops, projectStations, routeSamples, tripDirectionsUrl } from '../src/data/tripPlanner.ts';
+import { vehicles, vehicleById } from '../src/data/vehicles.ts';
 
 const vehicle = { connector: 'CCS2', chargeKwAc: 7.2, chargeKwDc: 50 };
 const route = [[77, 12], [77.5, 12]];
 const station = (id, lng, type, status = 'unknown') => ({
   id, name: `Station ${id}`, address: '', lat: 12, lng,
   statusType: status, connections: [{ type, powerKw: 50 }],
+});
+
+test('excludes auto-rickshaws from choices while preserving saved vehicle lookups', () => {
+  assert.ok(vehicles.every((item) => item.type !== 'rickshaw'));
+  assert.equal(vehicleById('mahindra-treo')?.name, 'Treo Zor');
+  assert.equal(vehicleById('piaggio-ape-e')?.name, 'Ape E-Xtra');
+  assert.equal(vehicleById('yatri-e-p1')?.name, 'E-P1');
 });
 
 test('matches CCS2 vehicles to Type 2 AC and uses the matching connection power', () => {
@@ -19,6 +27,12 @@ test('matches CCS2 vehicles to Type 2 AC and uses the matching connection power'
   const result = projectStations(route, stations, vehicle);
   assert.deepEqual(result.map((candidate) => [candidate.powerKw, candidate.vehiclePowerKw]), [[22, 7.2], [50, 50]]);
   assert.deepEqual(projectStations(route, [station(3, 77.2, 'CCS (Type 2)')], { ...vehicle, connector: 'Type 2' }), []);
+});
+
+test('does not invent vehicle charging power when it is unknown', () => {
+  const result = projectStations(route, [station(1, 77.2, 'CCS (Type 2)')], { ...vehicle, chargeKwDc: null });
+  assert.equal(result[0].vehiclePowerKw, null);
+  assert.deepEqual(projectStations(route, [station(1, 77.2, 'CCS (Type 2)')], { ...vehicle, connector: 'Unknown' }), []);
 });
 
 test('reads road distance and treats unavailable routes separately', () => {
