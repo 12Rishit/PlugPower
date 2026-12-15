@@ -49,7 +49,7 @@ export default function ProfileSetup({
           <label className="block text-sm font-medium">Phone (optional)<input className={inputClass} value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
           <label className="block text-sm font-medium">Vehicle (optional)<select className={inputClass} value={vehicleId} onChange={(event) => setVehicleId(event.target.value)}><option value="">Choose your EV</option>{vehicles.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicleLabel(vehicle)}</option>)}</select></label>
           <div className="flex items-center gap-4">
-            <button disabled={busy} className="rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{busy ? 'Saving…' : 'Save profile'}</button>
+            <button disabled={busy} className="rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60">{busy ? 'Saving…' : 'Save profile'}</button>
             <button type="button" onClick={() => signOut()} className="text-sm text-gray-600 underline">Sign out</button>
           </div>
         </form>

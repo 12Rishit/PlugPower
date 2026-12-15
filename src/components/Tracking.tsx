@@ -23,7 +23,7 @@ type Benefit = {
 };
 
 const fieldClass = 'mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 focus:border-green-600 focus:outline-none focus:ring-1 focus:ring-green-600';
-const buttonClass = 'rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500 disabled:opacity-60';
+const buttonClass = 'rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60';
 const money = (amount: number) => `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const statuses: BenefitStatus[] = ['applied', 'approved', 'received', 'rejected'];
 

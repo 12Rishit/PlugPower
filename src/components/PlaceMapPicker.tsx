@@ -101,7 +101,7 @@ export default function PlaceMapPicker({ label, selected, center, zoom, onSelect
     {tileError && <p role="alert" className="text-sm text-red-700">Some map tiles could not load. Check your connection or enter coordinates below.</p>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-      <button type="button" className="rounded-full bg-green-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+      <button type="button" className="rounded-full bg-emerald-700 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
         disabled={!valid} onClick={() => onSelect([lng, lat])}>Use this point</button>
       <button type="button" className="rounded-full bg-gray-100 px-4 py-3 text-sm font-semibold text-gray-700" onClick={onClose}>Cancel</button>
       <button type="button" className="col-span-2 rounded-full bg-gray-100 px-4 py-3 text-sm font-semibold" onClick={useCurrentLocation} disabled={locating}>

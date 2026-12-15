@@ -67,7 +67,7 @@ export default function UserDashboard() {
     <div className="min-h-screen bg-gray-50 pt-16">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Profile header */}
-        <div className="rounded-lg bg-white p-6 shadow-sm">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-600">
@@ -94,7 +94,7 @@ export default function UserDashboard() {
           {/* Main column */}
           <div className="space-y-8 lg:col-span-2">
             {/* My vehicle */}
-            <div className="rounded-lg bg-white p-6 shadow-sm">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6">
               <div className="flex items-center justify-between">
                 <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900">
                   <Car className="h-5 w-5 text-green-600" />
@@ -132,7 +132,7 @@ export default function UserDashboard() {
                     <button
                       onClick={saveVehicle}
                       disabled={savingVehicle || !newVehicleId}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500 disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
                     >
                       {savingVehicle ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                       Save
@@ -185,7 +185,7 @@ export default function UserDashboard() {
 
           {/* Sidebar */}
           <div className="space-y-8">
-            <div className="rounded-lg bg-white p-6 shadow-sm">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6">
               <h3 className="mb-4 text-lg font-semibold text-gray-900">Account Details</h3>
               <dl className="space-y-3 text-sm">
                 <div className="flex justify-between gap-4">

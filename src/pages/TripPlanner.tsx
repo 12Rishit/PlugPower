@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { BatteryCharging, Clock3, IndianRupee, MapPinned, Route } from 'lucide-react';
 import PlaceMapPicker from '../components/PlaceMapPicker';
 import { useAuth, supabase } from '../context/AuthContext';
 import { vehicleById, vehicleLabel, vehicles } from '../data/vehicles';
@@ -10,8 +11,8 @@ type Trip = { id: string; origin: Place; destination: Place; vehicle_id: string;
 type Favorite = { station_id: number; name: string; address: string; latitude: number; longitude: number };
 type Results = { distance: number; duration: number; candidates: Candidate[]; range: number; reserve: number; cost: number; origin: Coordinate; destination: Coordinate; omitted: number; unavailable: number; plan: StopPlan | null; planOmitted: number; chargeTarget: number; fullRange: number; startingBattery: number };
 
-const field = 'mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 focus:border-green-600 focus:outline-none focus:ring-1 focus:ring-green-600';
-const button = 'rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500 disabled:opacity-50';
+const field = 'mt-2 block min-h-12 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-gray-900 focus:border-green-600 focus:outline-none focus:ring-1 focus:ring-green-600';
+const button = 'inline-flex min-h-11 items-center justify-center rounded-full bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50';
 const endpoint = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 
 function isPlace(value: unknown): value is Place {
@@ -316,33 +317,48 @@ export default function TripPlanner() {
 
   return <main className="min-h-screen bg-gray-50 pt-24">
     <div className="mx-auto max-w-5xl space-y-6 px-4 pb-16 sm:px-6">
-      <div><h1 className="text-3xl font-bold text-gray-900">Trip planner</h1>
+      <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Your journey, planned</p><h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Trip planner</h1>
         <p className="mt-2 text-gray-600">Estimate a driving route and find listed chargers near it. Place searches and route coordinates are sent to OpenRouteService; nearby station searches are sent to Open Charge Map.</p></div>
       <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">Estimates are not navigation or a guarantee. Confirm your vehicle connector, station access and operating status with the operator before travelling. Live availability is unavailable; traffic, terrain and charging curves are not included.</p>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
       {message && <p role="status" className="rounded-lg bg-green-50 p-3 text-green-700">{message}</p>}
-      <form onSubmit={calculate} className="space-y-4 rounded-xl bg-white p-5 shadow-sm sm:p-8">
-        {placeInput('origin')}{placeInput('destination')}
+      <form onSubmit={calculate} className="space-y-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+        <fieldset className="space-y-4">
+          <legend className="mb-4 flex items-center gap-3 text-lg font-bold text-slate-900"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-sm text-emerald-800">1</span> Your route</legend>
+          {placeInput('origin')}{placeInput('destination')}
+        </fieldset>
+        <fieldset className="space-y-4 border-t border-slate-100 pt-6">
+        <legend className="sr-only">Your vehicle</legend>
+        <p aria-hidden="true" className="flex items-center gap-3 text-lg font-bold text-slate-900"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-sm text-emerald-800">2</span> Your vehicle</p>
         <div><label htmlFor="trip-vehicle" className="font-medium">Vehicle</label><select id="trip-vehicle" className={field} disabled={busy} value={vehicleId} onChange={(e) => { setVehicleId(e.target.value); setResults(null); }}>
           <option value="">Choose your vehicle</option>{vehicles.map((v) => <option value={v.id} key={v.id}>{vehicleLabel(v)} ({v.connector})</option>)}
         </select></div>
-        <div className="grid gap-4 sm:grid-cols-2">
           <div><label htmlFor="trip-battery" className="font-medium">Starting battery (%)</label><input id="trip-battery" type="number" min="1" max="100" step="1" className={field} disabled={busy} value={battery} onChange={(e) => { setBattery(Number(e.target.value)); setResults(null); }} /></div>
+        </fieldset>
+        <fieldset className="space-y-4 border-t border-slate-100 pt-6">
+        <legend className="sr-only">Charging preferences</legend>
+        <p aria-hidden="true" className="flex items-center gap-3 text-lg font-bold text-slate-900"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-sm text-emerald-800">3</span> Charging preferences</p>
+        <div className="grid gap-4 sm:grid-cols-2">
           <div><label htmlFor="trip-tariff" className="font-medium">Estimated public charging price (₹/kWh)</label><input id="trip-tariff" type="number" min="0" step="any" className={field} disabled={busy} value={tariff} onChange={(e) => { setTariff(e.target.value); setResults(null); }} /><p className="mt-1 text-xs text-gray-500">₹18/kWh is an example, not a live price. Enter a known price; fees and charging losses are excluded.</p></div>
           <div><label htmlFor="trip-charge-target" className="font-medium">Charge target at each stop (%)</label><input id="trip-charge-target" type="number" min="11" max="100" step="1" className={field} disabled={busy} value={chargeTarget} onChange={(e) => { setChargeTarget(Number(e.target.value)); setResults(null); }} /><p className="mt-1 text-xs text-gray-500">The estimate keeps a 10% battery reserve.</p></div>
         </div>
-        <div className="flex flex-wrap gap-3"><button className={button} disabled={busy || !!mapPicker}>{busy ? 'Working…' : 'Plan trip'}</button>
-          <button type="button" className="rounded-full bg-gray-100 px-4 py-2 text-sm font-semibold" onClick={() => void enableNotifications()} disabled={!!notificationRegistration}> {notificationRegistration ? 'Notifications enabled' : 'Enable low-range notifications'}</button>
+        </fieldset>
+        <div className="flex flex-wrap gap-3"><button className={`${button} w-full sm:w-auto`} disabled={busy || !!mapPicker}>{busy ? 'Working…' : 'Plan trip'}</button>
+          <button type="button" className="min-h-11 rounded-full bg-gray-100 px-4 py-2 text-sm font-semibold" onClick={() => void enableNotifications()} disabled={!!notificationRegistration}> {notificationRegistration ? 'Notifications enabled' : 'Enable low-range notifications'}</button>
         </div>
         <p className="text-xs text-gray-500">Notifications are based on the entered battery level when you plan a trip; they cannot monitor your vehicle or work when this page is closed.</p>
       </form>
-      {results && <section className="space-y-4 rounded-xl bg-white p-5 shadow-sm sm:p-8">
-        <h2 className="text-xl font-semibold">Estimated route</h2>
-        <p>{results.distance.toFixed(1)} km · {(results.duration / 60).toFixed(1)} hours driving · ₹{results.cost.toFixed(0)} estimated energy cost</p>
+      {results && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+        <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">Your journey at a glance</p><h2 className="mt-2 text-xl font-bold">Estimated route</h2></div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-xl bg-emerald-50 p-4"><p className="flex items-center gap-2 text-xs font-medium text-emerald-800"><Route className="h-4 w-4" aria-hidden="true" /> Distance</p><p className="mt-2 text-xl font-bold text-slate-900">{results.distance.toFixed(1)} km</p></div>
+          <div className="rounded-xl bg-slate-50 p-4"><p className="flex items-center gap-2 text-xs font-medium text-slate-600"><Clock3 className="h-4 w-4" aria-hidden="true" /> Driving time</p><p className="mt-2 text-xl font-bold text-slate-900">{(results.duration / 60).toFixed(1)} hours</p></div>
+          <div className="rounded-xl bg-slate-50 p-4"><p className="flex items-center gap-2 text-xs font-medium text-slate-600"><IndianRupee className="h-4 w-4" aria-hidden="true" /> Energy cost</p><p className="mt-2 text-xl font-bold text-slate-900">₹{results.cost.toFixed(0)} estimated</p></div>
+        </div>
         <p>Estimated starting range: {results.range.toFixed(0)} km. {results.distance > results.range - results.reserve ? 'Charging may be needed.' : 'The estimate suggests enough range, but keep a reserve.'}</p>
         <p className="text-sm text-gray-600">Cost assumes the entered price for all route energy, including energy already in the battery. Range uses 75% of the listed vehicle range. Route data © OpenStreetMap contributors via openrouteservice.org.</p>
         {session ? <div><button type="button" className={button} disabled={busy} onClick={() => void saveTrip()}>Save trip</button><p className="mt-1 text-xs text-gray-500">Saved trips include places, vehicle and starting battery; the charge target is not saved.</p></div> : <p><Link className="text-green-700 underline" to="/login">Sign in</Link> to save trips and favourite stations.</p>}
-        <h3 className="text-lg font-semibold">Suggested charging itinerary</h3>
+        <h3 className="flex items-center gap-2 text-lg font-semibold"><BatteryCharging className="h-5 w-5 text-emerald-700" aria-hidden="true" /> Suggested charging itinerary</h3>
         <p className="text-sm text-gray-600">Each leg is checked separately using estimated road distance, assuming a {results.chargeTarget}% charge at each stop and a 10% reserve. Roads between stops can differ from the original route. Detours, charging time, availability and actual range can vary; confirm all stops before travelling.</p>
         {!results.plan && <p>No charging stop is suggested by the range estimate. Keep a reserve and check conditions before travelling.</p>}
         {results.plan?.status === 'complete' && <ol className="space-y-3">
@@ -354,7 +370,7 @@ export default function TripPlanner() {
             ] as Coordinate;
             const arrival = Math.max(0, (index === 0 ? results.startingBattery : results.chargeTarget) - legKm / results.fullRange * 100);
             const params = new URLSearchParams({ api: '1', origin: `${previous[1]},${previous[0]}`, destination: `${station.lat},${station.lng}`, travelmode: 'driving' });
-            return <li key={station.id} className="rounded-lg border border-gray-200 p-4">
+            return <li key={station.id} className="rounded-xl border border-slate-200 border-l-4 border-l-emerald-500 p-4">
               <p className="font-semibold">Stop {index + 1}: {station.name}</p>
               <p className="text-sm text-gray-600">{station.address}</p>
               <p className="mt-2 text-sm">Approximately {legKm.toFixed(1)} km by road from the previous point · estimated arrival {arrival.toFixed(0)}% · {arrival >= results.chargeTarget ? `onward range assumes ${results.chargeTarget}%` : `charge to ${results.chargeTarget}%`}.</p>
@@ -362,7 +378,8 @@ export default function TripPlanner() {
               <a className="mt-2 inline-block text-green-700 underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?${params}`}>Directions for this leg</a>
             </li>;
           })}
-          <li className="rounded-lg bg-gray-50 p-4">
+          <li className="rounded-xl bg-slate-50 p-4">
+            <MapPinned className="mr-2 inline h-4 w-4 text-emerald-700" aria-hidden="true" />
             Destination: approximately {results.plan.finalLegKm?.toFixed(1)} km by road from the last stop.
             {(() => {
               const station = results.plan!.stops[results.plan!.stops.length - 1].candidate.station;

@@ -32,6 +32,9 @@ India-focused app.
 | [Range & cost calculator](https://plugpower.vercel.app/calculator) | Estimate range and charging cost using vehicle, traffic, weather and tariff inputs. |
 | [Your dashboard](https://plugpower.vercel.app/dashboard) | Sign in to record charging sessions and self-reported benefits, and see monthly summaries. |
 
+On phones, the bottom navigation provides quick access to stations, trip
+planning, the range calculator and the dashboard.
+
 > **Before you travel:** routes, range, costs and charging times are estimates.
 > Check the station's compatibility, access and operating status independently.
 > Public charging prices can be entered in the calculator and trip planner;

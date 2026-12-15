@@ -238,10 +238,15 @@ export default function ChargingStations() {
   );
 
   return (
-    <div className="bg-gray-50 pt-16">
+    <main className="min-h-screen bg-slate-50 pt-16">
       {/* Search and Filter Section */}
       <div className="bg-white shadow-sm">
         <div className="mx-auto max-w-7xl px-6 py-8 lg:px-8">
+          <div className="mb-6">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Find your next charge</p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Charging stations</h1>
+            <p className="mt-2 text-sm text-slate-600">Explore nearby listings and check connector details before you go.</p>
+          </div>
           <div className="flex flex-col gap-4 md:flex-row md:items-center">
             <div className="relative flex-1 max-w-lg">
               <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
@@ -291,9 +296,10 @@ export default function ChargingStations() {
           <div className="mt-4 flex flex-wrap gap-2">
             <button
               onClick={() => setFastOnly((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-full px-4 py-2 text-sm font-medium transition ${
+              aria-pressed={fastOnly}
+              className={`inline-flex min-h-11 items-center gap-1 rounded-full px-4 py-2 text-sm font-medium transition ${
                 fastOnly
-                  ? 'bg-green-600 text-white'
+                  ? 'bg-emerald-700 text-white'
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
               }`}
             >
@@ -304,9 +310,10 @@ export default function ChargingStations() {
               <button
                 key={type}
                 onClick={() => setActiveType(activeType === type ? null : type)}
-                className={`inline-flex items-center rounded-full px-4 py-2 text-sm font-medium transition ${
+                aria-pressed={activeType === type}
+                className={`inline-flex min-h-11 items-center rounded-full px-4 py-2 text-sm font-medium transition ${
                   activeType === type
-                    ? 'bg-green-600 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
               >
@@ -382,30 +389,34 @@ export default function ChargingStations() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {filtered.map((station) => (
-              <div
+              <article
                 key={station.id}
-                className="group rounded-lg bg-white shadow-md transition hover:shadow-lg"
+                className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-200 hover:shadow-md sm:p-6"
               >
-                <div className="flex h-32 items-center justify-between bg-gradient-to-br from-green-50 to-emerald-100 px-6">
-                  <Battery className="h-10 w-10 text-green-600 transition group-hover:scale-110" />
-                  <span className="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">Live status unknown</span>
+                <div className="flex items-start justify-between gap-3">
+                  <span className="rounded-2xl bg-emerald-50 p-3 text-emerald-700"><Battery className="h-6 w-6" aria-hidden="true" /></span>
+                  <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600">Live status unknown</span>
                 </div>
-                <div className="p-6">
-                  <h3 className="text-lg font-semibold text-gray-900">
+                <div className="mt-4 flex flex-1 flex-col">
+                  <h2 className="break-words text-lg font-bold leading-snug text-slate-900">
                     {station.name}
-                  </h3>
-                  <div className="mt-2 flex items-start text-sm text-gray-500">
+                  </h2>
+                  <div className="mt-2 flex items-start text-sm leading-6 text-slate-600">
                     <MapPin className="mr-1 mt-0.5 h-4 w-4 shrink-0" />
-                    {station.address || 'Address not available'}
+                    <span className="min-w-0 break-words">{station.address || 'Address not available'}</span>
+                  </div>
+                  <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3">
+                    <div><p className="text-xs text-slate-500">Listed power</p><p className="mt-1 font-semibold text-slate-900">{station.powerKw ? `${station.powerKw} kW` : 'Not available'}</p></div>
+                    <div><p className="text-xs text-slate-500">Charging points</p><p className="mt-1 font-semibold text-slate-900">{station.totalPoints}</p></div>
                   </div>
                   <div className="mt-4 flex flex-wrap gap-2">
                     {station.types.length > 0 ? (
                       station.types.slice(0, 4).map((type) => (
                         <span
                           key={type}
-                          className="inline-flex items-center rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700"
+                          className="inline-flex max-w-full items-center rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700"
                         >
                           <Zap className="mr-1 h-3 w-3" />
                           {type}
@@ -417,26 +428,14 @@ export default function ChargingStations() {
                       </span>
                     )}
                   </div>
-                  <div className="mt-4 flex items-center justify-between">
-                    <div className="text-sm text-gray-500">
-                      {station.powerKw ? (
-                        <span className="font-medium text-gray-700">
-                          {station.powerKw} kW
-                        </span>
-                      ) : (
-                        'Power N/A'
-                      )}
-                      <span className="mx-1">·</span>
-                      {station.totalPoints}{' '}
-                      {station.totalPoints === 1 ? 'point' : 'points'}
-                    </div>
-                    <p className="mt-3 text-xs text-gray-500">Availability: unknown · Live power status: unknown</p>
+                  <div className="mt-auto pt-5">
+                    <p className="mb-3 text-xs leading-5 text-slate-500">Connector availability and live power status are unknown.</p>
                     {station.lat !== null && station.lng !== null && (
                       <a
                         href={`https://www.google.com/maps/dir/?api=1&destination=${station.lat},${station.lng}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-green-500"
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
                       >
                         Directions
                         <ExternalLink className="h-3.5 w-3.5" />
@@ -444,7 +443,7 @@ export default function ChargingStations() {
                     )}
                   </div>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         )}
@@ -455,6 +454,6 @@ export default function ChargingStations() {
           </p>
         )}
       </div>
-    </div>
+    </main>
   );
 }

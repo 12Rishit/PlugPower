@@ -18,7 +18,7 @@ const AC_FACTOR = 0.95;
 const DEFAULT_PUBLIC_PRICE_INR = '18';
 
 const inputClass =
-  'mt-2 block w-full rounded-lg border-0 py-3 pl-3 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-green-600';
+  'mt-2 block min-h-12 w-full min-w-0 rounded-xl border-0 py-3 pl-3 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-green-600';
 
 type Result = {
   vehicle: Vehicle;
@@ -82,8 +82,9 @@ export default function BatteryCalculator() {
 
   return (
     <div className="min-h-screen bg-gray-50 pt-16">
-      <div className="mx-auto max-w-7xl px-6 py-12 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Know before you go</p>
           <h2 className="text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">
             EV Range Calculator
           </h2>
@@ -94,10 +95,11 @@ export default function BatteryCalculator() {
           </p>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-2">
+        <div className="mt-10 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           {/* Inputs */}
-          <div className="rounded-xl bg-white p-8 shadow-sm">
-            <div className="space-y-8">
+          <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+            <div className="space-y-6">
+              <div><h3 className="text-lg font-bold text-slate-900">Your vehicle</h3><p className="mt-1 text-sm text-slate-500">Start with your vehicle and current battery level.</p></div>
               <div>
                 <label htmlFor="vehicle" className="flex items-center gap-2 text-sm font-medium text-gray-900">
                   <Car className="h-4 w-4 text-gray-400" />
@@ -140,7 +142,8 @@ export default function BatteryCalculator() {
                 </div>
               </div>
 
-              <div>
+              <div className="border-t border-slate-100 pt-6">
+                <h3 className="mb-4 text-lg font-bold text-slate-900">Driving conditions</h3>
                 <span className="block text-sm font-medium text-gray-900">Weather conditions</span>
                 <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {(
@@ -154,6 +157,7 @@ export default function BatteryCalculator() {
                     <button
                       key={id}
                       type="button"
+                      aria-pressed={weather === id}
                       onClick={() => setWeather(id)}
                       className={`flex flex-col items-center gap-1.5 rounded-lg border p-3 text-xs font-medium transition sm:text-sm ${
                         weather === id
@@ -182,7 +186,8 @@ export default function BatteryCalculator() {
                 <input id="trip-distance" type="number" min="0" step="any" value={tripDistance} onChange={(e) => setTripDistance(e.target.value)} className={inputClass} />
               </div>
 
-              <div>
+              <div className="border-t border-slate-100 pt-6">
+                <h3 className="mb-4 text-lg font-bold text-slate-900">Charging estimate</h3>
                 <label htmlFor="public-price" className="block text-sm font-medium text-gray-900">Public charging price (₹/kWh)</label>
                 <input id="public-price" type="number" min="0" step="any" value={publicPrice}
                   onChange={(e) => setPublicPrice(e.target.value)} aria-invalid={!validPrice} aria-describedby="public-price-help"
@@ -206,7 +211,7 @@ export default function BatteryCalculator() {
               <button
                 onClick={calculate}
                 disabled={!vehicleId || !validPrice || (tripDistance !== '' && (!Number.isFinite(Number(tripDistance)) || Number(tripDistance) < 0))}
-                className="w-full rounded-full bg-green-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full rounded-full bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Calculate range
               </button>
@@ -214,8 +219,9 @@ export default function BatteryCalculator() {
           </div>
 
           {/* Results */}
-          <div className="rounded-xl bg-white p-8 shadow-sm">
-            <h3 className="text-lg font-semibold text-gray-900">Results</h3>
+          <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">Your estimate</p>
+            <h3 className="mt-2 text-xl font-bold text-gray-900">Results</h3>
             {result && <p className="mt-1 text-xs text-gray-500">Results use the inputs from the last calculation.</p>}
 
             {result ? (
@@ -233,12 +239,12 @@ export default function BatteryCalculator() {
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="rounded-lg border border-gray-100 p-4">
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 sm:col-span-2">
                     <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
                       <IndianRupee className="h-3.5 w-3.5" /> Estimated public charging cost
                     </p>
-                    <p className="mt-1 text-xl font-semibold text-gray-900">₹{result.fullChargeCostPublic}</p>
-                    <p className="text-xs text-gray-400">0–100% at ₹{result.publicPrice}/kWh; excludes fees and losses.</p>
+                    <p className="mt-2 break-all text-3xl font-bold text-emerald-900">₹{result.fullChargeCostPublic}</p>
+                    <p className="mt-1 text-xs text-emerald-800">0–100% at ₹{result.publicPrice}/kWh; excludes fees and losses.</p>
                   </div>
                   <div className="rounded-lg border border-gray-100 p-4">
                     <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">

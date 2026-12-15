@@ -25,24 +25,25 @@ const contactMethods = [
 
 export default function Contact() {
   return (
-    <div className="bg-gray-50 pt-16">
-      <div className="mx-auto max-w-7xl px-6 py-24 sm:py-32 lg:px-8">
+    <div className="bg-white pt-16">
+      <div className="mx-auto max-w-7xl px-6 py-16 sm:py-24 lg:px-8">
         <div className="mx-auto max-w-2xl">
-          <h2 className="text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">Get in Touch</h2>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">Contact Plug &amp; Power</p>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">Get in Touch</h1>
           <p className="mt-6 text-lg leading-8 text-gray-600">
             Have questions about our platform or need assistance? We're here to help!
           </p>
 
           {/* Contact Methods */}
-          <div className="mt-16 grid grid-cols-1 gap-8 sm:grid-cols-3">
+          <div className="mt-12 grid grid-cols-1 gap-6 border-y border-slate-200 py-8 sm:grid-cols-3">
             {contactMethods.map((method) => (
-              <div key={method.name} className="flex flex-col items-center text-center">
+              <div key={method.name} className="flex flex-col items-start">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
                   <method.icon className="h-6 w-6 text-green-600" aria-hidden="true" />
                 </div>
-                <h3 className="mt-6 text-base font-semibold leading-7 text-gray-900">{method.name}</h3>
+                <h2 className="mt-4 text-base font-semibold leading-7 text-gray-900">{method.name}</h2>
                 <p className="mt-1 text-sm leading-6 text-gray-600">{method.description}</p>
-                <p className="mt-1 text-sm leading-6 text-green-600">{method.contact}</p>
+                <p className="mt-1 break-all text-sm leading-6 text-emerald-700">{method.contact}</p>
               </div>
             ))}
           </div>
@@ -119,7 +120,7 @@ export default function Contact() {
             <div className="mt-8 flex justify-end">
               <button
                 type="submit"
-                className="rounded-full bg-green-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-green-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600"
+                className="rounded-full bg-emerald-700 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
               >
                 <div className="flex items-center gap-2">
                   <MessageSquare className="h-4 w-4" />
@@ -131,7 +132,7 @@ export default function Contact() {
 
           {/* FAQ Preview */}
           <div className="mt-24">
-            <h3 className="text-2xl font-bold tracking-tight text-gray-900">Frequently Asked Questions</h3>
+            <h2 className="text-2xl font-bold tracking-tight text-gray-900">Frequently Asked Questions</h2>
             <dl className="mt-8 space-y-6 divide-y divide-gray-300/10">
               {[
                 {

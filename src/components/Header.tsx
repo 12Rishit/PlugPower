@@ -47,14 +47,14 @@ export default function Header() {
   ) : (
     <Link
       to="/login"
-      className="rounded-full bg-green-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-green-500"
+      className="rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
     >
       Sign in / Sign up
     </Link>
   );
 
   return (
-    <header className="fixed w-full bg-white/95 shadow-sm z-50">
+    <header className="fixed z-50 w-full border-b border-slate-200 bg-white/95">
       <nav className="mx-auto flex max-w-7xl items-center justify-between p-6 backdrop-blur-sm lg:px-8" aria-label="Global">
         <div className="flex xl:flex-1">
           <Link to="/" className="-m-1.5 p-1.5 flex items-center gap-2">
@@ -134,7 +134,7 @@ export default function Header() {
                   <Link
                     to="/login"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="-mx-3 block rounded-lg bg-green-600 px-3 py-2.5 text-center text-base font-semibold text-white hover:bg-green-500"
+                    className="-mx-3 block rounded-lg bg-emerald-700 px-3 py-2.5 text-center text-base font-semibold text-white hover:bg-emerald-800"
                   >
                     Sign in / Sign up
                   </Link>

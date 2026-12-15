@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Navigate, Routes, Route } from 'react-router-d
 import { AuthProvider } from './context/AuthContext';
 import Header from './components/Header';
 import Footer from './components/Footer';
+import MobileNavigation from './components/MobileNavigation';
 import Home from './pages/Home';
 const About = lazy(() => import('./pages/About'));
 const ChargingStations = lazy(() => import('./pages/ChargingStations'));
@@ -16,7 +17,7 @@ function App() {
   return (
     <AuthProvider>
       <Router>
-        <div className="min-h-screen bg-white">
+        <div className="min-h-screen bg-white pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
           <Header />
           <Suspense fallback={<main className="min-h-screen bg-gray-50 px-6 pt-28" role="status">Loading page…</main>}>
           <Routes>
@@ -32,6 +33,7 @@ function App() {
           </Routes>
           </Suspense>
           <Footer />
+          <MobileNavigation />
         </div>
       </Router>
     </AuthProvider>

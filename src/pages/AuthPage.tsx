@@ -118,7 +118,7 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-green-50 via-white to-white pt-24">
+    <div className="min-h-screen bg-slate-50 pt-24">
       <div className="mx-auto max-w-6xl px-6 py-12 lg:px-8">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:items-center">
           {/* Left: brand pitch */}
@@ -150,7 +150,7 @@ export default function AuthPage() {
               </li>
               <li className="flex items-center gap-3">
                 <Check className="h-5 w-5 text-green-600" />
-                Live charging stations across India and worldwide
+                Charging station listings with directions
               </li>
             </ul>
           </div>
@@ -298,7 +298,7 @@ export default function AuthPage() {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="flex w-full items-center justify-center gap-2 rounded-full bg-green-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-green-500 disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-2 rounded-full bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60"
                 >
                   {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                   {mode === 'signup' ? 'Create my account' : 'Sign in'}
